@@ -17,7 +17,7 @@ input,select,textarea{width:100%;background:#0f0a1d;color:var(--t);border:1px so
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-const SUPA_URL="https://YOUR-PROJECT.supabase.co",SUPA_KEY="YOUR-ANON-KEY";
+const SUPA_URL="https://lxuymfeyvxzdrzheirct.supabase.co",SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4dXltZmV5dnh6ZHJ6aGVpcmN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAxMTYsImV4cCI6MjExMTM3NjExNn0.EBupupmftfr-hOT0sa7rvkWEjVT3XiEcNOv5bygIaZo";
 const OK=!SUPA_URL.includes("YOUR-PROJECT"),sb=OK&&window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY):null,$=s=>document.querySelector(s),A=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KN={m:"اختيار من متعدد",c:"أكمل",t:"صح أم خطأ",e:"مقالي"},msg=t=>{const e=$("#msg");if(e)e.textContent=t};
