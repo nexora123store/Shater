@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-const MODEL = "claude-sonnet-5-5", DAILY_LIMIT = 3;
+const MODEL = "claude-sonnet-5-5", DAILY_LIMIT = 3, GLOBAL_LIMIT = 200;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { ...cors, "Content-Type": "application/json" } });
 const PROMPT = (n: number) => `من المادة المرفقة (صور/PDF، حتى لو خط يد) اكتب ${n} سؤال تدريبي شامل لكل أجزائها، بنفس لغة المادة، موزعة بين: m اختيار من متعدد (4 اختيارات)، c أكمل (4 اختيارات)، t صح/خطأ (الاختيارات: ["صح","خطأ"])، e مقالي (سؤال أو اثنان فقط لو المحتوى يستحق).
@@ -16,6 +16,8 @@ Deno.serve(async (req) => {
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     if (!body.bank_id) { // بداية: إنشاء بنك فاضي بعد فحص الحد اليومي
       const since = new Date(); since.setUTCHours(0, 0, 0, 0);
+      const { count: all } = await admin.from("banks").select("id", { count: "exact", head: true }).gte("created_at", since.toISOString());
+      if ((all ?? 0) >= GLOBAL_LIMIT) return json({ error: "الخدمة وصلت للحد اليومي، جرّب بكرة." });
       const { count } = await admin.from("banks").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since.toISOString());
       if ((count ?? 0) >= DAILY_LIMIT) return json({ error: `وصلت للحد اليومي (${DAILY_LIMIT} بنوك). كمّل بكرة.` });
       const { data, error } = await admin.from("banks").insert({ user_id: user.id, title: String(body.title ?? "مادة").slice(0, 80), questions: [] }).select("id").single();

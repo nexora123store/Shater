@@ -18,21 +18,19 @@ input,select,textarea{width:100%;background:#0f0a1d;color:var(--t);border:1px so
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SUPA_URL="https://YOUR-PROJECT.supabase.co",SUPA_KEY="YOUR-ANON-KEY";
-const sb=supabase.createClient(SUPA_URL,SUPA_KEY),$=s=>document.querySelector(s),A=$("#app");
+const OK=!SUPA_URL.includes("YOUR-PROJECT"),sb=OK&&window.supabase?supabase.createClient(SUPA_URL,SUPA_KEY):null,$=s=>document.querySelector(s),A=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KN={m:"اختيار من متعدد",c:"أكمل",t:"صح أم خطأ",e:"مقالي"},msg=t=>{const e=$("#msg");if(e)e.textContent=t};
 let U=null,B=[],S=null;
-sb.auth.onAuthStateChange((_,s)=>{U=s?.user||null;U?load():draw()});
+// دخول تلقائي وغير مرئي: مفيش تسجيل ولا باسورد، Supabase بيعمل هوية مجهولة للجهاز
+if(sb){sb.auth.onAuthStateChange((ev,s)=>{U=s?.user||null;if(ev=="TOKEN_REFRESHED"||ev=="USER_UPDATED")return;if(U)load()});
+sb.auth.getSession().then(async({data:{session}})=>{if(!session){const{error}=await sb.auth.signInAnonymously();if(error)load()}})}else load();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
-function draw(){if(!U)return auth();if(S&&!S.done)return quiz();home()}
-function auth(){A.innerHTML=`<div class=hero><div class=owl>🦉</div><h1>شاطر</h1><p>ارفع مذكرتك، وخد امتحان عليها في ثواني.</p></div><div class=card><input id=em type=email placeholder="البريد الإلكتروني" dir=ltr><input id=pw type=password placeholder="كلمة المرور (6 أحرف على الأقل)" dir=ltr><button class=b onclick=login()>دخول</button><button class="b d" onclick=signup()>حساب جديد</button><button class="b d" onclick=google()>الدخول بحساب جوجل</button><p class=m id=msg></p></div>`}
-async function login(){const{error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});if(error)msg("تعذر الدخول: "+error.message)}
-async function signup(){const{data,error}=await sb.auth.signUp({email:$("#em").value.trim(),password:$("#pw").value});if(error)return msg("تعذر التسجيل: "+error.message);if(!data.session)msg("بعتنالك رسالة تأكيد على بريدك. اضغط الرابط وارجع سجّل دخول.")}
-const google=()=>sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
-async function load(){try{const{data,error}=await sb.from("banks").select("id,title,questions,created_at").order("created_at",{ascending:false});if(error)throw error;B=data;localStorage.setItem("banks",JSON.stringify(B))}catch(e){try{B=JSON.parse(localStorage.getItem("banks")||"[]")}catch(_){B=[]}}draw()}
-function home(){A.innerHTML=`<div class=top><span>⚛️ شاطر</span><button class="b d s" onclick="S=null;sb.auth.signOut()">خروج</button></div><div class=card><h3>ارفع مادتك</h3><input id=ti placeholder="اسم المادة أو الدرس"><input id=fl type=file accept="application/pdf,image/*" multiple><select id=nq><option>30</option><option selected>50</option><option>100</option><option>200</option></select><small>عدد الأسئلة (من 1 لـ 100 ملف)</small><button class=b id=gb onclick=gen()>ولّد الامتحان</button><p class=m id=msg></p></div><h3>بنوكك</h3>`+(B.length?B.map((b,i)=>`<div class=card><b>${esc(b.title)}</b> <small>${b.questions.length} سؤال</small><div class=row><button class="b g" onclick="go(${i},'i')">تصحيح فوري</button><button class="b d" onclick="go(${i},'x')">وضع الامتحان</button></div></div>`).join(""):"<p class=m>لسه مفيش بنوك. ارفع أول ملف.</p>")}
+function draw(){if(S&&!S.done)return quiz();home()}
+async function load(){try{if(!U)throw 0;const{data,error}=await sb.from("banks").select("id,title,questions,created_at").order("created_at",{ascending:false});if(error)throw error;B=data;localStorage.setItem("banks",JSON.stringify(B))}catch(e){try{B=JSON.parse(localStorage.getItem("banks")||"[]")}catch(_){B=[]}}draw()}
+function home(){A.innerHTML=`<div class=top><span>⚛️ شاطر</span></div><div class=card><h3>ارفع مادتك</h3><input id=ti placeholder="اسم المادة أو الدرس"><input id=fl type=file accept="application/pdf,image/*" multiple><select id=nq><option>30</option><option selected>50</option><option>100</option><option>200</option></select><small>عدد الأسئلة (من 1 لـ 100 ملف)</small><button class=b id=gb onclick=gen()>ولّد الامتحان</button><p class=m id=msg></p></div><h3>بنوكك</h3>`+(B.length?B.map((b,i)=>`<div class=card><b>${esc(b.title)}</b> <small>${b.questions.length} سؤال</small><div class=row><button class="b g" onclick="go(${i},'i')">تصحيح فوري</button><button class="b d" onclick="go(${i},'x')">وضع الامتحان</button></div></div>`).join(""):"<p class=m>لسه مفيش بنوك. ارفع أول ملف.</p>")}
 async function call(b){const{data,error}=await sb.functions.invoke("generate",{body:b});if(error)throw error;if(data.error)throw new Error(data.error);return data}
-async function gen(){const f=[...$("#fl").files],t=$("#ti").value.trim()||"مادة جديدة",N=+$("#nq").value;
+async function gen(){if(!U)return msg("الخدمة لسه مش متصلة، جرّب بعدين");const f=[...$("#fl").files],t=$("#ti").value.trim()||"مادة جديدة",N=+$("#nq").value;
 if(!f.length)return msg("اختار ملف PDF أو صور الأول");if(f.length>100||f.some(x=>x.size>8e6))return msg("من 1 لـ 100 ملف، وكل ملف أقل من 8MB");
 $("#gb").disabled=1;const ps=[];let bid=null;
 try{let d=0;const q=f.map((x,i)=>[x,i]);
@@ -54,7 +52,7 @@ function pk(j){const q=S.b.questions[S.i];if(S.m=="i"&&S.a[S.i])return;S.a[S.i]=
 function gr(c){S.a[S.i]={c:!!c};quiz()}
 function nx(d){S.sm=0;S.i+=d;S.i>=S.b.questions.length?finish():quiz()}
 function finish(){S.done=1;const n=S.b.questions.length,c=S.a.filter(x=>x&&x.c).length,w=S.b.questions.filter((q,i)=>!(S.a[i]&&S.a[i].c)),p=Math.round(c/n*100);
-sb.from("results").insert({bank_id:S.b.id,score:c,total:n,wrong:w.map(q=>q.q)}).then(()=>{});
+if(U)sb.from("results").insert({bank_id:S.b.id,score:c,total:n,wrong:w.map(q=>q.q)}).then(()=>{});
 A.innerHTML=`<div class=hero><div class=owl>${p>=80?"🦉🎉":"🦉"}</div><h1>${c} / ${n}</h1><p>${p>=80?"شاطر فعلًا!":p>=50?"كويس، راجع الغلطات وهتعدّي الـ90":"مش مشكلة، المراجعة هتفرق"}</p></div><button class="b g" onclick="S=null;draw()">القائمة الرئيسية</button><h3>مراجعة الأخطاء</h3>`+w.map(q=>`<div class=card><b>${esc(q.q)}</b><br>${q.k=="e"?"":"الصح: "+esc(q.o[q.a])+"<br>"}<small>${esc(q.e)}</small></div>`).join("");if(p>=80)boom()}
 function boom(){for(let i=0;i<40;i++){const e=document.createElement("i");e.className="cf";e.style.cssText=`left:${Math.random()*100}vw;background:${i%2?"#c6ff3d":"#9b5cff"};animation-delay:${Math.random()*.6}s`;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}}
 </script></body></html>
