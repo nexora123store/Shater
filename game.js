@@ -93,6 +93,7 @@ const CSS = `
 .sk-card .sk-nm{font-size:15px;line-height:1.2;margin-top:2px}
 .sk-card .sk-st{font-size:13px;margin-top:2px;opacity:.95;display:flex;justify-content:center;align-items:center;gap:4px}
 .sk-card.sk-locked img{filter:brightness(.25) saturate(.3)}
+.sk-card img.sk-art{width:92px;height:84px;object-fit:cover;object-position:50% 14%;border-radius:12px}
 .sk-lock{position:absolute;top:26px;left:50%;transform:translateX(-50%);font-size:30px;text-shadow:0 2px 6px #000}
 .sk-meta{display:flex;gap:10px;justify-content:center}
 .sk-mini{pointer-events:auto;cursor:pointer;border:2px solid rgba(255,255,255,.4);background:rgba(20,16,40,.6);color:#fff;font:inherit;font-weight:900;font-size:14px;border-radius:12px;padding:3px 12px;margin-top:-4px}
@@ -251,9 +252,41 @@ function gear(def, head, ft, G_, hairC, K_) {
     head.add(T(sph(0.2, 14, 8, 0, PI * 2, 0, PI * 0.5), cc, 0, 0.19, 0));
   } else if (cover === 'taqiya') {
     hairBack(); head.add(T(sph(0.24, 14, 8, 0, PI * 2, 0, PI * 0.4), cc, 0, 0.06, 0));
+  } else if (def.bald) {
+    head.add(T(sph(0.254, 18, 12, 0, PI * 2, 0, PI * 0.5), def.skin, 0, 0.02, 0.0, false));
+    head.add(T(sph(0.256, 16, 10, 0, PI, PI * 0.36, PI * 0.2), hairC, 0, 0.0, 0.01, false));
+  } else if (def.afro) {
+    head.add(T(sph(0.34, 18, 14), hairC, 0, 0.17, 0.12));
+    for (let i = 0; i < 18; i++) {
+      const a = i * 2.4, e = 0.15 + (i % 6) * 0.22, rr = 0.3, x = Math.sin(a) * Math.cos(e) * rr, y = 0.17 + Math.sin(e) * rr, z = 0.12 + Math.cos(a) * Math.cos(e) * rr;
+      if (z < -0.04 && y < 0.2) continue;
+      head.add(T(sph(0.12, 8, 6), hairC, x, y, z, false));
+    }
   } else {
     head.add(T(sph(0.25, 18, 12, 0, PI * 2, 0, ft ? PI * 0.2 : PI * 0.46), hairC, 0, 0.02, 0.0));
     hairBack();
+  }
+  if (def.longHair) {
+    head.add(T(box(0.5, 0.52, 0.1), hairC, 0, -0.14, 0.2, false));
+    [-1, 1].forEach((sd) => { const lk = T(box(0.07, 0.42, 0.16), hairC, sd * 0.235, -0.06, 0.05, false); lk.rotation.z = sd * 0.08; head.add(lk); });
+    for (let i = 0; i < 5; i++) { const w = T(cone(0.04, 0.16, 5), hairC, -0.2 + i * 0.1, 0.27 + (i % 2) * 0.03, -0.02, false); w.rotation.z = (i - 2) * 0.28; head.add(w); }
+  }
+  if (def.goatee) {
+    head.add(T(box(0.2, 0.04, 0.05), '#1a1410', 0, -0.062, -0.232, false));
+    head.add(T(box(0.1, 0.1, 0.05), '#1a1410', 0, -0.17, -0.2, false));
+  }
+  if (def.beard) {
+    const bd = T(sph(0.19, 12, 8), '#17110e', 0, -0.15, -0.1, false); bd.scale.set(1.12, 0.62, 0.85); head.add(bd);
+    head.add(T(box(0.2, 0.035, 0.05), '#17110e', 0, -0.062, -0.234, false));
+    [-1, 1].forEach((sd) => head.add(T(box(0.04, 0.15, 0.09), '#17110e', sd * 0.205, -0.04, -0.09, false)));
+  }
+  if (def.scarf) {
+    const sc = T(torus(0.2, 0.055, 6, 16), def.scarf, 0, -0.3, -0.02); sc.rotation.x = PI / 2; head.add(sc);
+    [-1, 1].forEach((sd, k) => { const tl = T(box(0.1, 0.46, 0.035), def.scarf, sd * 0.09, -0.55 - k * 0.03, -0.2, false); tl.rotation.x = 0.06; head.add(tl); });
+  }
+  if (def.necklace || def.medal) {
+    const nc = T(torus(0.17, 0.012, 5, 18), def.necklace || def.medal, 0, -0.34, -0.03, false); nc.rotation.x = PI / 2; head.add(nc);
+    head.add(T(sph(def.medal ? 0.06 : 0.04, 8, 6), def.necklace || def.medal, 0, -0.5, -0.19, false));
   }
   if (def.hat) {
     const hy = (cover === 'tarha' || cover === 'granny' ? 0.33 : cover === 'turban' ? 0.38 : cover === 'cap' ? 0.3 : 0.26), H = def.hat, hg = new THREE.Group(); head.add(hg);
@@ -363,7 +396,7 @@ async function loadK() {
     K.bReady = true;
   } catch (e) { K.bReady = false; }
 }
-const KBASE = { lembi: 'm', atata: 'm', bouha: 'c', hassan: 'c', salma: 'f', salah: 'c' };
+const KBASE = { lembi: 'm', atata: 'm', bouha: 'c', hassan: 'c', salma: 'f', salah: 'c', atata2: 'f', lembi2: 'm', hdabour: 'm' };
 const KREF = { m: { shirt: 0.55, pants: 0.3 }, f: { shirt: 0.12, pants: 0.1 }, c: { shirt: 0.95, pants: 0.95 } };
 const hexRGB = (h) => { const c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
 function kSkin(def) {
@@ -402,7 +435,7 @@ const KW = 0.54; // world scale of Kenney bones
 function buildK(def) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const G_ = !!def.granny, obj = skeletonClone(K.gltf.scene);
-  const KS = 0.0054; obj.scale.set(KS * (G_ ? 1.12 : 1), KS * (G_ ? 0.9 : 1), KS * (G_ ? 1.12 : 1)); obj.rotation.y = PI; body.add(obj);
+  const KS = 0.0054; const WD = def.wide || 1; obj.scale.set(KS * (G_ ? 1.12 : WD), KS * (G_ ? 0.9 : (WD > 1 ? 0.96 : 1)), KS * (G_ ? 1.12 : WD)); obj.rotation.y = PI; body.add(obj);
   const mat = new THREE.MeshToonMaterial({ map: kSkin(def), gradientMap: gradient });
   const bones = {};
   obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
@@ -421,6 +454,8 @@ function buildK(def) {
     const rg = new THREE.Group(); rg.scale.setScalar(1 / KW); rg.rotation.y = PI; bones.Hips.add(rg);
     const R0 = G_ ? 0.25 : 0.27, R1 = G_ ? 0.4 : 0.4, RL = G_ ? 0.56 : 0.78;
     const rb = T(cyl(R0, R1, RL, 18), def.robe, 0, G_ ? -0.06 : -0.18, 0); rg.add(rb); rig.robe = rb;
+    if (def.dots) for (let i = 0; i < 34; i++) { const a = i * 2.4, yy = -0.52 + (i % 11) * 0.058, r = R0 + (R1 - R0) * (0.21 - yy) / RL + 0.012; rg.add(T(sph(0.026, 6, 5), def.dots, Math.sin(a) * r, yy, -Math.cos(a) * r, false)); }
+    if (def.sash) { const sh = T(torus(R0 + 0.03, 0.045, 6, 18), def.sash, 0, 0.1, 0); sh.rotation.x = PI / 2; rg.add(sh); }
     if (G_) {
       for (let i = 0; i < 18; i++) { const a = i * 2.4, yy = -0.3 + (i % 6) * 0.09, r = R0 + (R1 - R0) * (0.22 - yy) / RL + 0.012; rg.add(T(sph(0.034, 6, 5), ['#ffd23f', '#ff8fb1', '#9be37a'][i % 3], Math.sin(a) * r, yy, -Math.cos(a) * r, false)); }
       const ap = T(box(0.34, 0.4, 0.04), '#f2e7cf', 0, -0.12, -0.37); ap.rotation.x = -0.1; rg.add(ap); rg.add(T(box(0.18, 0.1, 0.05), '#d9c9a0', 0, -0.2, -0.4, false));
@@ -1206,7 +1241,7 @@ export async function startGame(root, opts = {}) {
     allDefs().forEach((c) => {
       const locked = !S.unlocked.has(c.id);
       const card = el('div', 'sk-card' + (c.id === S.charId ? ' sk-sel' : '') + (locked ? ' sk-locked' : ''));
-      const img = portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : '<div class="sk-ph"></div>';
+      const img = c.art ? `<img class="sk-art" src="${c.art}" alt="">` : (portraits[c.id] ? `<img src="${portraits[c.id]}" alt="">` : '<div class="sk-ph"></div>');
       card.innerHTML = `${img}${locked ? `<div class="sk-lock">${LOCK}</div>` : ''}<div class="sk-nm">${c.name}</div><div class="sk-st">${locked ? `<span class="sk-coin" style="width:14px;height:14px"></span>${AD(c.cost)}` : (c.id === S.charId ? 'مختار ✓' : 'متاح')}</div>`;
       card.addEventListener('click', () => { audio.init(); chooseChar(c.id); });
       cards.appendChild(card);
@@ -1252,11 +1287,13 @@ export async function startGame(root, opts = {}) {
 
   function resetRun() {
     clearEntities();
-    Object.assign(S, { t: 0, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, streak: 0, speed: 0 });
+    Object.assign(S, { t: 0, phraseT: 4, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, streak: 0, speed: 0 });
     hidePows();
     const perk = charDef().perk;
-    S.shield = perk === 'shield' ? 1 : 0;
+    S.shield = perk === 'shield' ? 1 : perk === 'shield2' ? 2 : 0;
     if (perk === 'start') S.boots = 5;
+    if (perk === 'startmag') S.mag = 8;
+    if (perk === 'startmult') S.mult = 8;
     S.world = worldAt(55); snapEnv(S.world);
     segs.forEach((s, i) => { s.d = -SEG + i * SEG; buildSegment(s); }); nextSegD = segs[segs.length - 1].d + SEG;
     scoreV.textContent = AD(0); coinV.textContent = AD(0);
@@ -1452,6 +1489,8 @@ export async function startGame(root, opts = {}) {
     updatePows();
     // score text
     if (S.mode === 'playing') { const t = AD(scoreNow()); if (scoreV.textContent !== t) scoreV.textContent = t; }
+    // character catchphrases
+    { const cd = charDef(); if (S.mode === 'playing' && cd && cd.phrases) { S.phraseT = (S.phraseT === undefined ? 5 : S.phraseT) - dt; if (S.phraseT <= 0) { S.phraseT = 7 + Math.random() * 5; say(cd.phrases); } } }
     // bubble
     if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) bubble.classList.remove('sk-on'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.classList.remove('sk-on'); }

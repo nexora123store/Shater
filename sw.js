@@ -1,8 +1,9 @@
 // Offline cache. Bump VERSION whenever you change any game file.
-const VERSION = 'sk-v1';
+const VERSION = 'sk-v2';
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png',
+  './card-atata.jpg', './card-lembi.jpg', './card-hdabour.jpg',
   './game.js', './data.js', './audio.js', './three.js', './geomutils.js', './loaders.js',
   './font.js', './tex.js', './assets.js', './assets2.js',
 ];
