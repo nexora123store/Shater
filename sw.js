@@ -2,9 +2,9 @@
 const VERSION = 'sk-v1';
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
-  './js/game.js', './js/data.js', './js/audio.js', './js/three.js', './js/geomutils.js', './js/loaders.js',
-  './js/font.js', './js/tex.js', './js/assets.js', './js/assets2.js',
+  './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png',
+  './game.js', './data.js', './audio.js', './three.js', './geomutils.js', './loaders.js',
+  './font.js', './tex.js', './assets.js', './assets2.js',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

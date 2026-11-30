@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#111111">
 <meta name="description" content="لعبة جري مصرية: اجري في شوارع الحسين ووسط البلد والكورنيش وسوق العتبة.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,7 +19,7 @@
 <div class="sk-host"><div id="stage" class="sk-stage"></div></div>
 <div id="boot" class="boot">جاري التحميل…</div>
 <script type="module">
-import { startGame } from './js/game.js';
+import { startGame } from './game.js';
 const boot = document.getElementById('boot');
 startGame(document.getElementById('stage'))
   .catch((e) => { boot.textContent = 'حصلت مشكلة في تشغيل اللعبة'; console.error(e); })
