@@ -49,6 +49,24 @@ export const WORLDS = [
     minaret: 0.5, dome: 0.2, palm: 0.15, tower: 0, stars: 0.7, ramadan: true,
     awnings: ['#ff7a3d', '#ffd24a', '#35c46a', '#d84a8a', '#4adfff'],
   },
+  {
+    id: 'khan', name: 'خان الخليلي', sub: 'نحاس وفوانيس',
+    skyTop: '#e07a2f', skyBot: '#ffd9a0', fog: '#e8b878', fogNear: 16, fogFar: 95,
+    sun: '#ffe2a0', sunY: 15, hemiSky: '#f6d4a0', hemiGround: '#7a5a3a', hemiI: 1.6, dirColor: '#ffd49a', dirI: 2.1,
+    road: '#5a4a40', line: '#e9d3a0', sidewalk: '#a8834f', curb: '#cfa86a',
+    buildings: ['#c98b4a', '#b9733f', '#d9a766', '#a96a3a', '#e0b57a'], floors: [3, 5], style: 'arched', lit: false,
+    minaret: 0.45, dome: 0.3, palm: 0.05, tower: 0, stars: 0,
+    awnings: ['#b8860b', '#c0392b', '#2f7d5b', '#6a4c93'],
+  },
+  {
+    id: 'giza', name: 'الأهرامات', sub: 'رمل وشمس',
+    skyTop: '#2f8fe0', skyBot: '#ffeec4', fog: '#f4dfae', fogNear: 28, fogFar: 130,
+    sun: '#fff6d0', sunY: 34, hemiSky: '#e6f0ff', hemiGround: '#b89560', hemiI: 1.7, dirColor: '#fff0c8', dirI: 2.5,
+    road: '#6b5f52', line: '#f3e6c2', sidewalk: '#d6b982', curb: '#ecd7a4',
+    buildings: ['#e3c58b', '#d6b377', '#ecd3a0', '#c9a266', '#dfc08a'], floors: [2, 4], style: 'arched', lit: false,
+    minaret: 0.05, dome: 0.05, palm: 0.45, tower: 0, stars: 0,
+    awnings: ['#2a9d8f', '#e9c46a', '#e76f51', '#264653'],
+  },
 ];
 
 // ---------- CHARACTERS ----------
@@ -105,7 +123,7 @@ export const CHARACTERS = [
     quotes: ['الصبر طيب يا ولاد', 'إحنا ولاد سكة', 'على مهلك يا واد'],
   },
   {
-    id: 'atata2', name: 'أطاطا', cost: 700, art: './card-atata.jpg',
+    id: 'atata2', name: 'أطاطا', cost: 700, art: './card-atata.jpg', faceImg: './face-atata.jpg', voice: { pitch: 0.55, rate: 0.9 },
     perk: 'shield2', perkText: 'ست جامدة: بتستحمل خبطتين وتكمّل',
     skin: '#e3b08c', shirt: '#3b2166', pants: '#3b2166', shoe: '#4a3426', robe: '#3b2166', dots: '#a77be0', sash: '#efe9df',
     hairColor: '#8b6b4d', cover: 'none', longHair: true, necklace: '#e0b43a', wide: 1.18,
@@ -114,7 +132,7 @@ export const CHARACTERS = [
     phrases: ['جتك صاروخ ف معاميعك', 'يا ابن بنتي يا غالي', 'نحس من يومك'],
   },
   {
-    id: 'lembi2', name: 'اللمبي', cost: 950, art: './card-lembi.jpg',
+    id: 'lembi2', name: 'اللمبي', cost: 950, art: './card-lembi.jpg', faceImg: './face-lembi.jpg', voice: { pitch: 0.85, rate: 1.05 },
     perk: 'startmag', perkText: 'بيبدأ بمغناطيس ٨ ثواني يلمّ اللحاليح',
     skin: '#c4875a', shirt: '#a8461f', pants: '#2b2725', shoe: '#3a2c22',
     hairColor: '#2a2420', cover: 'none', bald: true, goatee: true, scarf: '#e9bcc8',
@@ -123,7 +141,7 @@ export const CHARACTERS = [
     phrases: ['هسدد فلوسك يا نعيم', 'الكراسه الصفرا', 'الصياعه ادب', 'فين ال ١٥ جنيه اللي عليك'],
   },
   {
-    id: 'hdabour', name: 'إتش دبور', cost: 1200, art: './card-hdabour.jpg',
+    id: 'hdabour', name: 'إتش دبور', cost: 1200, art: './card-hdabour.jpg', faceImg: './face-hdabour.jpg', voice: { pitch: 1.45, rate: 1.15 },
     perk: 'startmult', perkText: 'بيبدأ بلحاليح بالضعف ٨ ثواني',
     skin: '#d6a070', shirt: '#c9202b', pants: '#5d6b86', shoe: '#e9e9ee',
     hairColor: '#15110f', cover: 'none', afro: true, beard: true, medal: '#c8cdd6',
@@ -151,7 +169,7 @@ export const TEXT = {
   start: ['يلا بينا!', 'بسم الله!', 'ربنا يستر', 'شد حيلك'],
   jump: ['هوب!', 'أوبا!', 'طيارة!', 'اطلع يا واد!', 'فوق يا باشا!'],
   slide: ['تحت يا أسطى!', 'انزلاقة!'],
-  coin: ['لحلوحة!', 'الله ينور!', 'بالهنا!', 'خير ورزق!', 'يا سلام على الفلوس!', 'ربنا يزيدك!'],
+  coin: ['لحلوح!', 'الله ينور!', 'بالهنا!', 'خير ورزق!', 'يا سلام على الفلوس!', 'ربنا يزيدك!'],
   near: ['عدّت بالمعجزة!', 'يا نهار أبيض!', 'لطف ربنا!'],
   boots: ['الجزمة السحرية!', 'طيرنا يا باشا!', 'أنا طاير!'],
   hit: ['يا نهار أسود!', 'آه يا ضهري!', 'ماشي يا عم!', 'ما كانش ينفع كده!', 'حسبي الله!'],

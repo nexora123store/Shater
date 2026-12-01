@@ -93,6 +93,7 @@ const CSS = `
 .sk-card .sk-nm{font-size:15px;line-height:1.2;margin-top:2px}
 .sk-card .sk-st{font-size:13px;margin-top:2px;opacity:.95;display:flex;justify-content:center;align-items:center;gap:4px}
 .sk-card.sk-locked img{filter:brightness(.25) saturate(.3)}
+.sk-credit{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);text-align:center;direction:ltr;font:600 11px/1.2 system-ui,sans-serif;letter-spacing:.4px;color:rgba(255,255,255,.72);pointer-events:none}
 .sk-card img.sk-art{width:92px;height:84px;object-fit:cover;object-position:50% 14%;border-radius:12px}
 .sk-lock{position:absolute;top:26px;left:50%;transform:translateX(-50%);font-size:30px;text-shadow:0 2px 6px #000}
 .sk-meta{display:flex;gap:10px;justify-content:center}
@@ -271,11 +272,11 @@ function gear(def, head, ft, G_, hairC, K_) {
     [-1, 1].forEach((sd) => { const lk = T(box(0.07, 0.42, 0.16), hairC, sd * 0.235, -0.06, 0.05, false); lk.rotation.z = sd * 0.08; head.add(lk); });
     for (let i = 0; i < 5; i++) { const w = T(cone(0.04, 0.16, 5), hairC, -0.2 + i * 0.1, 0.27 + (i % 2) * 0.03, -0.02, false); w.rotation.z = (i - 2) * 0.28; head.add(w); }
   }
-  if (def.goatee) {
+  if (def.goatee && !ft) {
     head.add(T(box(0.2, 0.04, 0.05), '#1a1410', 0, -0.062, -0.232, false));
     head.add(T(box(0.1, 0.1, 0.05), '#1a1410', 0, -0.17, -0.2, false));
   }
-  if (def.beard) {
+  if (def.beard && !ft) {
     const bd = T(sph(0.19, 12, 8), '#17110e', 0, -0.15, -0.1, false); bd.scale.set(1.12, 0.62, 0.85); head.add(bd);
     head.add(T(box(0.2, 0.035, 0.05), '#17110e', 0, -0.062, -0.234, false));
     [-1, 1].forEach((sd) => head.add(T(box(0.04, 0.15, 0.09), '#17110e', sd * 0.205, -0.04, -0.09, false)));
@@ -1027,7 +1028,7 @@ export async function startGame(root, opts = {}) {
   const playBtn = el('button', 'sk-btn sk-green sk-big', 'يلا نجري');
   const bestLine = el('div', 'sk-perk'); 
   const bottom = el('div', 'sk-bottom'); bottom.append(cName, editBtn, cPerk, cards, playBtn, bestLine);
-  menu.append(title, bottom); menu.append(menuTop, bank);
+  menu.append(title, bottom); menu.append(menuTop, bank); menu.append(el('div', 'sk-credit', 'created by mahmoud Mohamed'));
 
   const pause = el('div', 'sk-layer sk-modal sk-hidden');
   const resumeBtn = el('button', 'sk-btn sk-green sk-big', 'كمّل'); const quitBtn = el('button', 'sk-btn sk-blue', 'القائمة');
@@ -1042,11 +1043,20 @@ export async function startGame(root, opts = {}) {
   let toastT = 0;
   function showToast(t) { toast.textContent = t; toast.classList.add('sk-on'); toastT = 2; }
   let bubbleT = 0, lastBubble = 0;
-  function say(list, force) {
+  function speakPhrase(txt, cd) {
+    try {
+      if (audio.muted || !window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(txt.replace(/G/g, 'جي').replace(/D/g, 'دي'));
+      u.lang = 'ar-EG'; u.pitch = (cd.voice && cd.voice.pitch) || 1; u.rate = (cd.voice && cd.voice.rate) || 1;
+      const v = (speechSynthesis.getVoices() || []).find((x) => /^ar/i.test(x.lang)); if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) { /* voice optional */ }
+  }
+  function say(list, force, voiceDef) {
     const now = performance.now();
     if (!force && now - lastBubble < 2200) return;
     lastBubble = now; const arr = Array.isArray(list) ? list : TEXT[list];
-    bubble.textContent = pick(arr); bubble.classList.add('sk-on'); bubbleT = 1.7;
+    bubble.textContent = pick(arr); bubble.classList.add('sk-on'); bubbleT = 1.7; if (voiceDef) speakPhrase(bubble.textContent, voiceDef);
   }
   function showBanner(W) {
     banner.innerHTML = `<b>${W.name}</b><span>${W.sub}</span>`; banner.classList.remove('sk-on'); void banner.offsetWidth; banner.classList.add('sk-on');
@@ -1073,7 +1083,7 @@ export async function startGame(root, opts = {}) {
   const buzz = (ms) => { if (meta.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } } };
   const durOf = (t) => POW[t].base * (1 + 0.18 * (meta.up[t] || 0));
   const MPOOL = [
-    { k: 'coins', t: (n) => `اجمع ${AD(n)} لحلوحة`, g: [60, 120, 200], r: [30, 50, 80] },
+    { k: 'coins', t: (n) => `اجمع ${AD(n)} لحلوح`, g: [60, 120, 200], r: [30, 50, 80] },
     { k: 'dist', t: (n) => `اجري ${AD(n)} متر في جري واحد`, g: [800, 1500, 2600], r: [30, 55, 90], max: true },
     { k: 'jump', t: (n) => `اقفز ${AD(n)} مرة`, g: [20, 40, 70], r: [25, 40, 65] },
     { k: 'slide', t: (n) => `انزلق ${AD(n)} مرة`, g: [15, 30, 50], r: [25, 40, 65] },
@@ -1112,7 +1122,7 @@ export async function startGame(root, opts = {}) {
   function builtDef(b) {
     const o = profile.looks[b.id] || {}; const d = Object.assign({}, b, o.skin ? { skin: o.skin } : {}, o.shirt ? { shirt: o.shirt } : {}, o.hairColor ? { hairColor: o.hairColor } : {});
     if (o.cover) { d.cover = o.cover; if (o.coverColor) d.coverColor = o.coverColor; }
-    if (o.face) d.faceKey = b.id;
+    if (o.face || (b.faceImg && faceTexCache[b.id])) d.faceKey = b.id;
     if (profile.names[b.id]) d.name = profile.names[b.id];
     d.edited = !!(profile.looks[b.id] || profile.names[b.id]); d.hat = meta.hats.eq[b.id]; return d;
   }
@@ -1258,7 +1268,7 @@ export async function startGame(root, opts = {}) {
     const c = getDef(id);
     if (!S.unlocked.has(id)) {
       if (S.bank >= c.cost) { S.bank -= c.cost; store.set('bank', S.bank); S.unlocked.add(id); store.set('unlocked', [...S.unlocked].join(',')); audio.play('power'); showToast(`فتحت ${c.name}!`); }
-      else { audio.play('hit'); showToast(`محتاج ${AD(c.cost - S.bank)} لحلوحة كمان`); return; }
+      else { audio.play('hit'); showToast(`محتاج ${AD(c.cost - S.bank)} لحلوح كمان`); return; }
     } else audio.play('click');
     setCharacter(id); renderCards();
     const sel = cards.children[allDefs().findIndex((x) => x.id === id)]; if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
@@ -1328,7 +1338,7 @@ export async function startGame(root, opts = {}) {
     }, 1200);
   }
   function showRevive() {
-    rvInfo.innerHTML = `تدفع ${AD(REVIVE_COST)} لحلوحة وتكمل من مكانك<br>معاك ${AD(S.bank)}`; rvT = 6; rvCount.textContent = AD(6); show(hud, false); show(over, false); show(reviveL, true);
+    rvInfo.innerHTML = `تدفع ${AD(REVIVE_COST)} لحلوح وتكمل من مكانك<br>معاك ${AD(S.bank)}`; rvT = 6; rvCount.textContent = AD(6); show(hud, false); show(over, false); show(reviveL, true);
     clearInterval(rvTimer); rvTimer = setInterval(() => { rvT -= 0.25; rvCount.textContent = AD(Math.max(0, Math.ceil(rvT))); if (rvT <= 0) { clearInterval(rvTimer); if (S.mode === 'over' && !reviveL.classList.contains('sk-hidden')) { show(reviveL, false); finalOver(); } } }, 250);
   }
   rvYes.addEventListener('click', () => {
@@ -1490,7 +1500,7 @@ export async function startGame(root, opts = {}) {
     // score text
     if (S.mode === 'playing') { const t = AD(scoreNow()); if (scoreV.textContent !== t) scoreV.textContent = t; }
     // character catchphrases
-    { const cd = charDef(); if (S.mode === 'playing' && cd && cd.phrases) { S.phraseT = (S.phraseT === undefined ? 5 : S.phraseT) - dt; if (S.phraseT <= 0) { S.phraseT = 7 + Math.random() * 5; say(cd.phrases); } } }
+    { const cd = charDef(); if (S.mode === 'playing' && cd && cd.phrases) { S.phraseT = (S.phraseT === undefined ? 5 : S.phraseT) - dt; if (S.phraseT <= 0) { S.phraseT = 7 + Math.random() * 5; say(cd.phrases, false, cd); } } }
     // bubble
     if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) bubble.classList.remove('sk-on'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toast.classList.remove('sk-on'); }
@@ -1532,6 +1542,9 @@ export async function startGame(root, opts = {}) {
   }
   const loadImg = (url) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
   async function loadFace(id) { const d = store.get('face.' + id, ''); if (!d) return; try { faceTexCache[id] = faceTexFrom(await loadImg(d)); } catch (e) { /* ignore */ } }
+  async function loadBuiltinFaces() {
+    for (const c of CHARACTERS) { if (!c.faceImg || (store.get('face.' + c.id, '') || '')) continue; try { faceTexCache[c.id] = faceTexFrom(await loadImg(c.faceImg)); } catch (e) { /* ignore */ } }
+  }
   const faceIds = () => CHARACTERS.map((c) => c.id).concat(['c1', 'c2', 'c3', 'c4']);
   const faceBytes = (except) => faceIds().reduce((n, id) => n + (id === except ? 0 : (store.get('face.' + id, '') || '').length), 0);
 
@@ -1739,7 +1752,7 @@ export async function startGame(root, opts = {}) {
       const cd = charDef(); hubSheet.append(el('small', '', `القبعة هتتلبس على: ${cd.name}. اختار شخصية من القائمة الأول لو عايز تغيّرها.`));
       const none = el('div', 'sk-rowc'); const nb = el('button', 'sk-chip' + (!meta.hats.eq[cd.id] ? ' sk-on' : ''), 'بدون قبعة'); nb.addEventListener('click', () => { delete meta.hats.eq[cd.id]; saveMeta(); makePortraits(cd.id); setCharacter(cd.id); renderCards(); renderHub(); }); none.append(nb); hubSheet.append(none);
       HATS.forEach((h) => {
-        const own = meta.hats.own.includes(h.id), eq = meta.hats.eq[cd.id] === h.id; const row = el('div', 'sk-rowc'); const info = el('div', '', h.name + (own ? '<small>معاك</small>' : `<small>${AD(h.cost)} لحلوحة</small>`));
+        const own = meta.hats.own.includes(h.id), eq = meta.hats.eq[cd.id] === h.id; const row = el('div', 'sk-rowc'); const info = el('div', '', h.name + (own ? '<small>معاك</small>' : `<small>${AD(h.cost)} لحلوح</small>`));
         const b = el('button', 'sk-chip' + (eq ? ' sk-on' : ''), eq ? 'لابسها ✓' : (own ? 'البسها' : 'اشتري')); b.disabled = !own && S.bank < h.cost;
         b.addEventListener('click', () => {
           if (!own) { if (S.bank < h.cost) return; S.bank -= h.cost; store.set('bank', S.bank); meta.hats.own.push(h.id); refreshAfterBank(); }
@@ -1787,7 +1800,7 @@ export async function startGame(root, opts = {}) {
     try { const im = await loadImg(portraits[S.charId]); x.drawImage(im, 150, 130, 240, 240); } catch (e) { /* no portrait */ }
     x.fillStyle = '#fff'; x.font = '900 40px SKFont, Cairo, sans-serif'; x.fillText(charDef().name, 270, 410);
     x.fillStyle = '#ffd23f'; x.font = '900 110px SKFont, Cairo, sans-serif'; x.fillText(AD(r.sc), 270, 530);
-    x.fillStyle = '#fff'; x.font = '900 32px SKFont, Cairo, sans-serif'; x.fillText(`${AD(r.dist)} متر • ${AD(r.coins)} لحلوحة`, 270, 590);
+    x.fillStyle = '#fff'; x.font = '900 32px SKFont, Cairo, sans-serif'; x.fillText(`${AD(r.dist)} متر • ${AD(r.coins)} لحلوح`, 270, 590);
     x.font = '900 40px SKFont, Cairo, sans-serif'; x.fillStyle = '#ff9a9a'; x.fillText('اللي يغلبني يقولي! 😎', 270, 670);
     shSheet.innerHTML = ''; const im2 = el('img', 'sk-shareimg'); im2.src = cv.toDataURL('image/png');
     const ok = el('button', 'sk-btn sk-green sk-sm', 'تمام'); ok.addEventListener('click', () => show(shareL, false));
@@ -1809,6 +1822,7 @@ export async function startGame(root, opts = {}) {
 
   // ---------- go ----------
   await Promise.all(faceIds().map(loadFace));
+  await loadBuiltinFaces();
   makePortraits();
   setCharacter(S.charId); resetRun(); toMenu();
   let last = performance.now();
