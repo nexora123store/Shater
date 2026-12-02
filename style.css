@@ -4,3 +4,7 @@ body { overflow: hidden; touch-action: none; }
 .sk-stage { position: relative; width: 100%; max-width: 520px; aspect-ratio: 9 / 16; max-height: 100vh; max-height: 100dvh; }
 .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font: 700 22px system-ui, sans-serif; background: #111; pointer-events: none; z-index: 0; }
 .sk-host { position: relative; z-index: 1; }
+
+* { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.sk-stage { user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }

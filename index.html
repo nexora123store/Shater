@@ -20,6 +20,7 @@
 <div id="boot" class="boot">جاري التحميل…</div>
 <script type="module">
 import { startGame } from './game.js';
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 const boot = document.getElementById('boot');
 startGame(document.getElementById('stage'))
   .catch((e) => { boot.textContent = 'حصلت مشكلة في تشغيل اللعبة'; console.error(e); })
