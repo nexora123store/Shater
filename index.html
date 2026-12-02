@@ -22,9 +22,10 @@
 import { startGame } from './game.js';
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 const boot = document.getElementById('boot');
-startGame(document.getElementById('stage'))
-  .catch((e) => { boot.textContent = 'حصلت مشكلة في تشغيل اللعبة'; console.error(e); })
-  .then(() => { if (boot.textContent === 'جاري التحميل…') boot.remove(); });
+let failed = false;
+startGame(document.getElementById('stage'), { progress: (t) => { boot.textContent = t; } })
+  .catch((e) => { failed = true; boot.textContent = 'حصلت مشكلة في تشغيل اللعبة'; console.error(e); })
+  .then(() => { if (!failed) boot.remove(); });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

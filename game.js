@@ -6,6 +6,7 @@ import { TEX } from './tex.js';
 import { KA } from './assets.js';
 import { KB } from './assets2.js';
 import { GLTFLoader, skeletonClone } from './loaders.js';
+import * as CR from './creator.js';
 import { WORLDS, WORLD_LEN, CHARACTERS, OBSTACLE_META, TEXT, SIGN_TEXTS, SHOP_TEXTS } from './data.js';
 
 const PI = Math.PI;
@@ -108,6 +109,7 @@ const CSS = `
 .sk-sheet input[type=text]{font:inherit;font-weight:900;font-size:20px;color:#fff;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);border-radius:12px;padding:8px 12px;width:100%;box-sizing:border-box;direction:rtl;outline:0}
 .sk-sheet input[type=range]{width:100%;accent-color:#ffd23f}
 .ed-top{display:flex;gap:10px;align-items:center}.ed-top img{width:116px;height:116px;flex:0 0 116px;background:rgba(255,255,255,.08);border-radius:16px}
+.ed-pv{width:120px;height:144px;flex:0 0 120px;background:rgba(255,255,255,.08);border-radius:16px}.ed-tabs{padding-bottom:2px;border-bottom:2px solid rgba(255,255,255,.18)}
 .ed-col{display:flex;flex-direction:column;gap:8px;flex:1}
 .sk-sm{font-size:16px!important;padding:8px 14px!important;border-radius:14px!important;text-align:center}
 .sk-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -263,7 +265,7 @@ function gear(def, head, ft, G_, hairC, K_) {
       if (z < -0.04 && y < 0.2) continue;
       head.add(T(sph(0.12, 8, 6), hairC, x, y, z, false));
     }
-  } else {
+  } else if (!def.noHair || def.hairShort) {
     head.add(T(sph(0.25, 18, 12, 0, PI * 2, 0, ft ? PI * 0.2 : PI * 0.46), hairC, 0, 0.02, 0.0));
     hairBack();
   }
@@ -296,6 +298,7 @@ function gear(def, head, ft, G_, hairC, K_) {
     else if (H === 'helmet') { add(hg, T(sph(0.275, 16, 10, 0, PI * 2, 0, PI * 0.5), '#f2c200', 0, hy - 0.2, 0), T(box(0.4, 0.03, 0.2), '#d9a800', 0, hy - 0.17, -0.25, false), T(box(0.05, 0.1, 0.3), '#e04a1a', 0, hy + 0.06, 0, false)); }
     else if (H === 'cowboy') { add(hg, T(cyl(0.4, 0.4, 0.03, 18), '#8a5a2b', 0, hy - 0.03, 0), T(cyl(0.13, 0.17, 0.2, 14), '#9a6a35', 0, hy + 0.08, 0), T(cyl(0.175, 0.175, 0.04, 14), '#3a2410', 0, hy + 0.0, 0, false)); }
     else if (H === 'crown') { add(hg, T(cyl(0.175, 0.17, 0.1, 10), '#ffc400', 0, hy + 0.0, 0)); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; hg.add(T(cone(0.04, 0.13, 5), '#ffd84a', Math.cos(a) * 0.165, hy + 0.1, Math.sin(a) * 0.165, false)); hg.add(T(sph(0.022, 5, 4), ['#e63946', '#2a9d8f', '#3b6fd6'][i % 3], Math.cos(a) * 0.165, hy + 0.17, Math.sin(a) * 0.165, false)); } }
+    else if (H === 'straw') { add(hg, T(cyl(0.42, 0.42, 0.02, 20), '#d8b45a', 0, hy - 0.05, 0), T(cyl(0.15, 0.2, 0.17, 16), '#e0bd62', 0, hy + 0.04, 0), T(cyl(0.205, 0.205, 0.03, 16), '#b3171a', 0, hy - 0.02, 0, false)); }
     else if (H === 'shades') { add(hg, T(box(0.2, 0.075, 0.03), '#111', -0.085, 0.03, -0.245, false), T(box(0.2, 0.075, 0.03), '#111', 0.085, 0.03, -0.245, false), T(box(0.5, 0.02, 0.03), '#111', 0, 0.045, -0.235, false)); }
   }
 }
@@ -401,11 +404,14 @@ const KBASE = { lembi: 'm', atata: 'm', bouha: 'c', hassan: 'c', salma: 'f', sal
 const KREF = { m: { shirt: 0.55, pants: 0.3 }, f: { shirt: 0.12, pants: 0.1 }, c: { shirt: 0.95, pants: 0.95 } };
 const hexRGB = (h) => { const c = new THREE.Color(h); return [c.r * 255, c.g * 255, c.b * 255]; };
 function kSkin(def) {
-  const base = KBASE[def.id] || (def.female ? 'f' : 'm');
-  const key = [base, def.skin, def.shirt, def.pants, def.hairColor || ''].join('|');
+  const LK = def.look || null;
+  const base = LK ? (LK.gender === 'g' ? 'f' : 'm') : (KBASE[def.id] || (def.female ? 'f' : 'm'));
+  const key = [base, def.skin, def.shirt, def.pants, def.hairColor || '', LK ? [LK.shoe, LK.eye, LK.outfit].join(',') : ''].join('|');
   if (K.skinCache[key]) return K.skinCache[key];
+  K.skinOrder = K.skinOrder || [];
+  while (K.skinOrder.length >= 40) { const old = K.skinOrder.shift(); if (K.skinCache[old]) { K.skinCache[old].dispose(); delete K.skinCache[old]; } }
   const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.drawImage(K.img[base], 0, 0, N, N);
-  const id = x.getImageData(0, 0, N, N), d = id.data, sk = hexRGB(def.skin || '#d9a06b'), sh = hexRGB(def.shirt || '#f4c20d'), pa = hexRGB(def.pants || '#2c4a8a'), hr = def.hairColor ? hexRGB(def.hairColor) : null;
+  const id = x.getImageData(0, 0, N, N), d = id.data, sk = hexRGB(def.skin || '#d9a06b'), sh = hexRGB(def.shirt || '#f4c20d'), pa = hexRGB(def.pants || '#2c4a8a'), hr = def.hairColor ? hexRGB(def.hairColor) : null, shoeC = LK ? hexRGB(LK.shoe) : null;
   const ref = KREF[base];
   for (let yy = 0; yy < N; yy++) for (let xx = 0; xx < N; xx++) {
     const i = (yy * N + xx) * 4, r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), L = (0.3 * r + 0.59 * g + 0.11 * b) / 255, sat = mx ? (mx - mn) / mx : 0;
@@ -413,10 +419,12 @@ function kSkin(def) {
     const fx = xx / N, fy = yy / N;
     if (h >= 12 && h <= 34 && sat > 0.3 && L > 0.38) { const k = L / 0.58, gy = (sk[0] + sk[1] + sk[2]) / 3; d[i] = Math.min(255, (sk[0] * 0.82 + gy * 0.18) * k); d[i + 1] = Math.min(255, (sk[1] * 0.82 + gy * 0.18) * k); d[i + 2] = Math.min(255, (sk[2] * 0.82 + gy * 0.18) * k); continue; }
     let tg = null, rf = 0;
-    if (fx < 0.64 && fy > 0.48) { tg = sh; rf = ref.shirt; } else if (fx > 0.6 && fy > 0.74) { tg = pa; rf = ref.pants; } else if (hr && fx < 0.64 && fy < 0.31 && (L < 0.35 || (h > 140 && h < 200 && sat > 0.35))) { tg = hr; rf = 0.12; }
+    if (fx < 0.64 && fy > 0.48) { tg = sh; rf = ref.shirt; } else if (fx > 0.6 && fy > 0.74) { tg = pa; rf = ref.pants; } else if (hr && fx < 0.64 && fy < 0.31 && (L < 0.35 || (h > 140 && h < 200 && sat > 0.35)) && !(LK && CR.protectedPx(xx, yy))) { tg = hr; rf = 0.12; }
+    else if (shoeC && fx > 0.63 && fx < 0.82 && fy > 0.12 && fy < 0.52 && sat > 0.3 && L < 0.85) { tg = shoeC; rf = 0.45; }
     if (tg) { const k = Math.max(0.15, Math.min(1.35, 1.0 + (L - rf) * 0.85)); d[i] = Math.min(255, tg[0] * k); d[i + 1] = Math.min(255, tg[1] * k); d[i + 2] = Math.min(255, tg[2] * k); }
   }
   x.putImageData(id, 0, 0);
+  if (LK) CR.paintEyes(x, LK, base === 'f');
   if (def.granny) {
     x.strokeStyle = 'rgba(120,70,40,0.55)'; x.lineWidth = 1.3; x.lineCap = 'round';
     [[88, 140, 186], [93, 142, 184], [98, 146, 181]].forEach(([yy, a, b]) => { x.beginPath(); x.moveTo(a, yy); x.quadraticCurveTo((a + b) / 2, yy - 3, b, yy); x.stroke(); });
@@ -424,19 +432,21 @@ function kSkin(def) {
     x.fillStyle = 'rgba(235,110,110,0.35)'; [[139, 130], [192, 130]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 8, 0, 6.3); x.fill(); });
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  K.skinOrder.push(key);
   return (K.skinCache[key] = t);
 }
 const kBMat = (col) => K.bMats[col] || (K.bMats[col] = new THREE.MeshToonMaterial({ map: K.tB, color: new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.45), gradientMap: gradient }));
 function kCar(name, tint, len) {
   const c = K.cars[name], o = c.scene.clone(true), sc = len / c.d, mat = new THREE.MeshToonMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), gradientMap: gradient });
-  o.traverse((m) => { if (m.isMesh) m.material = mat; }); o.scale.setScalar(sc); o.rotation.y = PI;
+  mat.userData.own = true; o.traverse((m) => { if (m.isMesh) m.material = mat; }); o.scale.setScalar(sc); o.rotation.y = PI;
   const g = new THREE.Group(); g.add(o); return { g, w: c.w * sc, h: c.h * sc, d: len };
 }
 const KW = 0.54; // world scale of Kenney bones
+const CH = { THREE, T, box, cyl, sph, cone, torus, cap, shade, PI, mat: (c, ds) => toonMat(c, ds ? { side: THREE.DoubleSide } : undefined) };
 function buildK(def) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const G_ = !!def.granny, obj = skeletonClone(K.gltf.scene);
-  const KS = 0.0054; const WD = def.wide || 1; obj.scale.set(KS * (G_ ? 1.12 : WD), KS * (G_ ? 0.9 : (WD > 1 ? 0.96 : 1)), KS * (G_ ? 1.12 : WD)); obj.rotation.y = PI; body.add(obj);
+  const KS = 0.0054 * (def.look ? CR.bodyScale(def.look).h.s : 1); const WD = def.wide || 1; obj.scale.set(KS * (G_ ? 1.12 : WD), KS * (G_ ? 0.9 : (WD > 1 ? 0.96 : 1)), KS * (G_ ? 1.12 : WD)); obj.rotation.y = PI; body.add(obj);
   const mat = new THREE.MeshToonMaterial({ map: kSkin(def), gradientMap: gradient });
   const bones = {};
   obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
@@ -447,7 +457,9 @@ function buildK(def) {
   // head gear (hats, scarf, caps, glasses) from the shared procedural parts
   const hg = new THREE.Group(); const KG = (typeof window !== 'undefined' && window.__KG) || { y: 0.3, z: 0, s: 1.0 }; hg.position.set(0, KG.y / KW, KG.z / KW); hg.rotation.y = PI; hg.scale.setScalar(KG.s / KW); bones.Head.add(hg);
   const hairC = def.hairColor || '#3a2418', ft = def.faceKey && faceTexCache[def.faceKey];
-  gear(def, hg, ft, G_, hairC, true);
+  if (def.look) { gear(Object.assign({}, def, CR.gearFlags(def.look, def.cover)), hg, ft, G_, hairC, true); CR.dressHead(hg, def.look, hairC, CH); }
+  else gear(def, hg, ft, G_, hairC, true);
+  if (def.look) { rig.bodyS = CR.bodyScale(def.look); CR.applyBody(rig); CR.dressBody(rig, def.look, def, CH); }
   if (ft) { const m = new THREE.Mesh(sph(0.262, 28, 22, 3 * PI / 2 - 0.95, 1.9, PI / 2 - 0.8, 1.6), new THREE.MeshToonMaterial({ map: ft, gradientMap: gradient, transparent: true, alphaTest: 0.02 })); m.position.set(0, -0.03, 0.02); hg.add(m); }
   if (def.glasses || G_) [-1, 1].forEach((s) => hg.add(T(torus(0.072, 0.012, 6, 14), G_ ? '#d9b34a' : '#111', s * 0.1, 0.02, -0.268, false)));
   // long dress / robe following the hips
@@ -473,7 +485,7 @@ function buildK(def) {
   root.userData.rig = rig;
   return rig;
 }
-function buildCharacter(def) { return K.ready ? buildK(def) : buildCharacterProc(def); }
+function buildCharacter(def) { if (def.animal) return CR.buildAnimal(def, CH); return K.ready ? buildK(def) : buildCharacterProc(def); }
 function animateK(rig, fac, mode, style, dt) {
   const w = rig.w, tgt = { run: 0, jump: 0, idle: 0 };
   tgt[mode === 'run' ? 'run' : mode === 'jump' ? 'jump' : mode === 'slide' ? 'jump' : 'idle'] = 1;
@@ -495,9 +507,11 @@ function animateK(rig, fac, mode, style, dt) {
     const KG2 = (typeof window !== 'undefined' && window.__KA) || { a: 1.35, b: 0.7 };
     rig.bones.RightArm.rotateZ(KG2.a * rig.up); rig.bones.RightForeArm.rotateZ((KG2.b + Math.sin(tt * 14) * 0.25) * rig.up);
   }
+  if (rig.bodyS) CR.applyBody(rig);
 }
 
 function animateChar(rig, fac, mode, style, dt) {
+  if (rig.animal) return CR.animateAnimal(rig, fac, mode, style, dt);
   if (rig.k) return animateK(rig, fac, mode, style, dt);
   const { legs, arms, body, shins, fore, head } = rig;
   const s = style, tg = rig.tg || (rig.tg = {});
@@ -595,7 +609,7 @@ const OBSTACLE_BUILD = {
   },
   pit() {
     const g = new THREE.Group();
-    const hole = new THREE.Mesh(box(2.1, 0.06, 2.4), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); hole.position.y = 0.04; g.add(hole);
+    const hole = new THREE.Mesh(box(2.1, 0.06, 2.4), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); hole.material.userData.own = true; hole.position.y = 0.04; g.add(hole);
     for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; g.add(T(box(0.5, 0.14, 0.4), '#7a6a58', Math.cos(a) * 1.15, 0.07, Math.sin(a) * 1.3, false)); }
     g.add(T(cone(0.12, 0.35, 6), '#ff7a00', -1.2, 0.2, -1.4, false), T(cone(0.12, 0.35, 6), '#ff7a00', 1.2, 0.2, -1.4, false));
     return { g, boxes: [{ dx: 0, dz: 0, w: 1.9, d: 2.0, h: 1.2, b: -1 }] };
@@ -654,7 +668,10 @@ export async function startGame(root, opts = {}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
   root.classList.add('sk-root');
   try { await document.fonts.load('900 32px SKFont', 'سكة السلامة'); } catch (e) { /* ignore */ }
+  const prog = (t) => { try { if (opts.progress) opts.progress(t); } catch (e) { /* ignore */ } };
+  prog('جاري تحميل الشخصيات والمباني… ٢٠٪');
   await loadK();
+  prog('جاري التجهيز… ٥٠٪');
 
   const canvas = document.createElement('canvas'); canvas.className = 'sk-gl'; root.appendChild(canvas);
   let renderer;
@@ -673,8 +690,8 @@ export async function startGame(root, opts = {}) {
 
   // ---------- quality ----------
   const QS = {
-    high: { pr: 1.8, shadow: 1024, outline: true, detail: 1, grade: true },
-    med: { pr: 1.4, shadow: 512, outline: true, detail: 0.6, grade: true },
+    high: { pr: 1.5, shadow: 1024, outline: true, detail: 1, grade: true },
+    med: { pr: 1.25, shadow: 512, outline: true, detail: 0.6, grade: true },
     low: { pr: 1, shadow: 0, outline: false, detail: 0.2, grade: false },
   };
   const mobileUA = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
@@ -687,9 +704,11 @@ export async function startGame(root, opts = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const vig = document.createElement('div'); vig.className = 'sk-vig'; root.appendChild(vig);
   let blob = null;
+  const PR_CAP = 1.5; let dynRes = 1, glLost = false;
+  function applyRes(doResize) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QC.pr, PR_CAP) * dynRes); if (doResize) resize(); }
   function applyQuality(name, rebuild) {
     qName = name; QC = QS[name]; OUTLINE = QC.outline; SHADOW_ON = QC.shadow > 0; store.set('quality', name);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QC.pr));
+    applyRes(false);
     renderer.shadowMap.enabled = SHADOW_ON; dir.castShadow = SHADOW_ON;
     if (SHADOW_ON) { dir.shadow.mapSize.set(QC.shadow, QC.shadow); if (dir.shadow.map) { dir.shadow.map.dispose(); dir.shadow.map = null; } }
     matCache.forEach((m) => { m.needsUpdate = true; });
@@ -698,6 +717,12 @@ export async function startGame(root, opts = {}) {
     if (rebuild) { segs.forEach((sg) => buildSegment(sg)); setCharacter(S.charId); resize(); }
   }
   applyQuality(qName, false);
+  // WebGL context loss (phone switches app, GPU reset): pause, then rebuild everything when it comes back
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glLost = true; try { if (S.mode === 'playing') setPause(true); } catch (er) { /* ignore */ } showToast('الصورة وقفت لحظة... بحاول أرجّعها'); }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    glLost = false; try { applyQuality(qName, true); makePortraits(); } catch (er) { console.error(er); }
+    showToast('رجّعت الصورة. كمّل لعب'); resize();
+  }, false);
 
   // sky
   const skyMat = new THREE.ShaderMaterial({
@@ -785,13 +810,15 @@ export async function startGame(root, opts = {}) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return (facadeBase[key] = t);
   }
-  const facadeMats = {};
+  const facadeMats = {}, facadeOrder = [];
   function facadeMat(W, color, floors, cols) {
     const key = `${W.id}|${color}|${floors}|${cols}`;
     if (facadeMats[key]) return facadeMats[key];
     const map = facadeTex(W.style, W.lit, false).clone(); map.repeat.set(cols, floors); map.needsUpdate = true;
     const opt = { color: new THREE.Color(color), map, gradientMap: gradient };
     if (W.lit) { const em = facadeTex(W.style, true, true).clone(); em.repeat.set(cols, floors); em.needsUpdate = true; opt.emissiveMap = em; opt.emissive = new THREE.Color('#ffffff'); opt.emissiveIntensity = 0.95; }
+    facadeOrder.push(key);
+    while (facadeOrder.length > 40) { const ok = facadeOrder.shift(), om = facadeMats[ok]; delete facadeMats[ok]; if (om) { if (om.map) om.map.dispose(); if (om.emissiveMap) om.emissiveMap.dispose(); om.dispose(); } }
     return (facadeMats[key] = new THREE.MeshToonMaterial(opt));
   }
 
@@ -1072,8 +1099,8 @@ export async function startGame(root, opts = {}) {
   };
   // ---- character profile: renames, photo looks, custom characters (all on this device) ----
   const PERKS = [['magnet', 'مغناطيس'], ['shield', 'درع'], ['boots', 'جزمة سحرية'], ['score', 'نقط زيادة'], ['slide', 'انزلاق'], ['start', 'بداية سريعة']];
-  const profile = { names: {}, looks: {}, customs: [] };
-  try { const pj = JSON.parse(store.get('profile', '{}')); if (pj && typeof pj === 'object') { profile.names = pj.names || {}; profile.looks = pj.looks || {}; profile.customs = Array.isArray(pj.customs) ? pj.customs : []; } } catch (e) { /* fresh */ }
+  const profile = { names: {}, looks: {}, customs: [], phr: {}, voices: {} };
+  try { const pj = JSON.parse(store.get('profile', '{}')); if (pj && typeof pj === 'object') { profile.names = pj.names || {}; profile.looks = pj.looks || {}; profile.customs = Array.isArray(pj.customs) ? pj.customs : []; profile.phr = pj.phr && typeof pj.phr === 'object' ? pj.phr : {}; profile.voices = pj.voices && typeof pj.voices === 'object' ? pj.voices : {}; } } catch (e) { /* fresh */ }
   const saveProfile = () => store.set('profile', JSON.stringify(profile));
   // ---- meta progress: upgrades, hats, missions, streak, leaderboard ----
   const meta = { up: {}, hats: { own: [], eq: {} }, m: { day: -1, list: [] }, streak: { n: 0, last: -1, claimed: -1 }, board: [], vib: 1, wk: { w: -1, prog: 0, claimed: false }, pname: '', friends: [] };
@@ -1112,22 +1139,29 @@ export async function startGame(root, opts = {}) {
     });
     if (hit) { showToast('🎯 خلّصت مهمة! خدها من المهام'); saveMeta(); }
   }
-  const MAXC = 4;
+  const MAXC = CR.MAX_CUSTOM;
   profile.customs.forEach((c) => S.unlocked.add(c.id));
+  CR.ANIMALS.forEach((a) => S.unlocked.add(a.id));
+  function pantsFor(L) { return L.outfit === 'girl_dress' || L.outfit === 'girl_skirt' ? '#d9a06b' : (L.outfit === 'mech' ? L.top : L.bottom); }
   function customDef(c) {
     const base = CHARACTERS.find((x) => x.perk === c.perk) || CHARACTERS[0];
-    return { id: c.id, custom: true, name: c.name, cost: 0, perk: c.perk, perkText: base.perkText, skin: c.skin, shirt: c.shirt, pants: '#2c4a8a', shoe: '#e8e8e8', hair: true,
-      cover: c.cover, coverColor: c.coverColor, hairColor: c.hairColor, style: base.style, quotes: ['يلا بينا!', 'أنا جاي!', 'سكة السلامة!'], faceKey: c.face ? c.id : undefined, hat: meta.hats.eq[c.id] };
+    const L = CR.sanitizeLook(c.look || { top: c.shirt || '#2f9e8f' });
+    const vk = CR.VOICES.some((v) => v[0] === c.voice) ? c.voice : 'normal';
+    const pants = (L.outfit === 'girl_dress' || L.outfit === 'girl_skirt') ? c.skin : pantsFor(L);
+    return { id: c.id, custom: true, name: c.name, cost: 0, perk: c.perk, perkText: base.perkText, skin: c.skin, shirt: L.outfit === 'abaya' ? L.bottom : L.top, pants, shoe: L.shoe, hair: false, look: L, female: L.gender === 'g', glasses: !!L.glasses,
+      cover: c.cover, coverColor: c.coverColor, hairColor: c.hairColor, style: base.style, quotes: ['يلا بينا!', 'أنا جاي!', 'سكة السلامة!'], phrases: CR.cleanPhrases(c.phrases), voice: CR.voiceOf(vk), voiceKey: vk, faceKey: c.face ? c.id : undefined, hat: meta.hats.eq[c.id] };
   }
   function builtDef(b) {
     const o = profile.looks[b.id] || {}; const d = Object.assign({}, b, o.skin ? { skin: o.skin } : {}, o.shirt ? { shirt: o.shirt } : {}, o.hairColor ? { hairColor: o.hairColor } : {});
     if (o.cover) { d.cover = o.cover; if (o.coverColor) d.coverColor = o.coverColor; }
     if (o.face || (b.faceImg && faceTexCache[b.id])) d.faceKey = b.id;
     if (profile.names[b.id]) d.name = profile.names[b.id];
-    d.edited = !!(profile.looks[b.id] || profile.names[b.id]); d.hat = meta.hats.eq[b.id]; return d;
+    if (Array.isArray(profile.phr[b.id])) d.phrases = CR.cleanPhrases(profile.phr[b.id]);
+    if (profile.voices[b.id]) d.voice = CR.voiceOf(profile.voices[b.id]);
+    d.edited = !!(profile.looks[b.id] || profile.names[b.id] || profile.phr[b.id] || profile.voices[b.id]); d.hat = meta.hats.eq[b.id]; return d;
   }
   let draftDef = null;
-  const allDefs = () => CHARACTERS.map(builtDef).concat(profile.customs.map(customDef)).concat(draftDef ? [draftDef] : []);
+  const allDefs = () => CHARACTERS.concat(CR.ANIMALS).map(builtDef).concat(profile.customs.map(customDef)).concat(draftDef ? [draftDef] : []);
   const getDef = (id) => allDefs().find((c) => c.id === id);
   if (!getDef(S.charId) || !S.unlocked.has(S.charId)) S.charId = 'lembi';
   const charDef = () => getDef(S.charId);
@@ -1160,16 +1194,21 @@ export async function startGame(root, opts = {}) {
     const g = new THREE.Group();
     if (type === 'boots') return makeBoots();
     const col = { magnet: '#d62828', mult: '#22a559', jet: '#3b82f6', star: '#ffc400' }[type];
-    const orb = new THREE.Mesh(sph(0.5, 14, 10), new THREE.MeshToonMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, gradientMap: gradient, transparent: true, opacity: 0.55 })); g.add(orb);
+    const orb = new THREE.Mesh(sph(0.5, 14, 10), new THREE.MeshToonMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, gradientMap: gradient, transparent: true, opacity: 0.55 })); orb.material.userData.own = true; g.add(orb);
     if (type === 'magnet') { const u = T(torus(0.24, 0.09, 6, 14, PI), '#d62828', 0, -0.05, 0); u.rotation.z = 0; g.add(u); g.add(T(box(0.18, 0.2, 0.18), '#e8e8e8', -0.24, -0.15, 0, false)); g.add(T(box(0.18, 0.2, 0.18), '#e8e8e8', 0.24, -0.15, 0, false)); }
     else if (type === 'mult') { const l = labelPlane('×٢', '#22a559', '#ffffff', 0.8, 0.5); l.position.z = -0.52; g.add(l); const l2 = labelPlane('×٢', '#22a559', '#ffffff', 0.8, 0.5); l2.position.z = 0.52; l2.rotation.y = PI; g.add(l2); }
     else if (type === 'jet') { g.add(T(cyl(0.11, 0.11, 0.5, 8), '#e8e8e8', -0.14, 0, 0, false), T(cyl(0.11, 0.11, 0.5, 8), '#e8e8e8', 0.14, 0, 0, false), T(cone(0.1, 0.2, 8), '#ff7a2a', -0.14, -0.33, 0, false), T(cone(0.1, 0.2, 8), '#ff7a2a', 0.14, -0.33, 0, false)); }
-    else if (type === 'star') { const st = T(new THREE.OctahedronGeometry(0.28), '#fff1a0', 0, 0, 0, false, { emissive: '#ffb400' }); st.scale.set(1, 1, 0.5); g.add(st); }
+    else if (type === 'star') { const st = T(new THREE.OctahedronGeometry(0.28), '#fff1a0', 0, 0, 0, false, { emissive: '#ffb400' }); st.scale.set(1, 1, 0.5); st.geometry.userData.own = true; g.add(st); }
     return g;
   }
   function pickPow() { const W = [['boots', 2], ['magnet', 2], ['mult', 2], ['jet', 1.4], ['star', 1.6]]; let r = Math.random() * 9; for (const [k, w] of W) { r -= w; if (r <= 0) return k; } return 'boots'; }
+  // free per-instance GPU resources (cached shared geometry/materials are left alone)
+  function drop(g) {
+    scene.remove(g);
+    g.traverse((m) => { if (m.geometry && m.geometry.userData.own) { m.geometry.dispose(); m.geometry.userData.own = false; } const mt = m.material; if (mt && mt.userData && mt.userData.own) { mt.dispose(); mt.userData.own = false; } });
+  }
   function clearEntities() {
-    [obstacles, coinsE, boots].forEach((arr) => { arr.forEach((o) => scene.remove(o.g)); arr.length = 0; });
+    [obstacles, coinsE, boots].forEach((arr) => { arr.forEach((o) => drop(o.g)); arr.length = 0; });
   }
   function pickObstacle() {
     const avail = Object.entries(OBSTACLE_META).filter(([, m]) => S.dist >= m.minD);
@@ -1257,7 +1296,7 @@ export async function startGame(root, opts = {}) {
       cards.appendChild(card);
     });
     if (profile.customs.length < MAXC) {
-      const add = el('div', 'sk-card sk-add', '<div class="sk-plus">+</div><div class="sk-nm">شخصية بصورتك</div>');
+      const add = el('div', 'sk-card sk-add', '<div class="sk-plus">+</div><div class="sk-nm">اعمل شخصيتك</div>');
       add.addEventListener('click', () => { audio.init(); audio.play('click'); openEditor(null); }); cards.appendChild(add);
     }
     const c = charDef(); cName.textContent = c.name; cPerk.textContent = c.perkText; editBtn.style.display = S.unlocked.has(c.id) ? '' : 'none';
@@ -1344,7 +1383,7 @@ export async function startGame(root, opts = {}) {
   rvYes.addEventListener('click', () => {
     if (S.mode !== 'over' || S.bank < REVIVE_COST) return; clearInterval(rvTimer);
     S.bank -= REVIVE_COST; store.set('bank', S.bank); S.revived = true; audio.play('power'); buzz(40);
-    for (let i = obstacles.length - 1; i >= 0; i--) { const z = S.dist - obstacles[i].d; if (z > -40 && z < 12) { scene.remove(obstacles[i].g); obstacles.splice(i, 1); } }
+    for (let i = obstacles.length - 1; i >= 0; i--) { const z = S.dist - obstacles[i].d; if (z > -40 && z < 12) { drop(obstacles[i].g); obstacles.splice(i, 1); } }
     S.hitT = 0; S.inv = 3.2; S.mode = 'playing'; S.speed = 8; S.y = 0; S.vy = 0; show(reviveL, false); show(hud, true); say(['كمّلنا!', 'مين قال إني خلصت'], true);
   });
   rvNo.addEventListener('click', () => { clearInterval(rvTimer); show(reviveL, false); finalOver(); });
@@ -1442,13 +1481,13 @@ export async function startGame(root, opts = {}) {
         const sw2 = Math.sin(o.t * 9); if (o.slp) o.slp.rotation.x = -0.2 + sw2 * 0.5; if (o.sd) o.sd.rotation.x = -0.3 + sw2 * 0.4;
       }
       o.g.position.set(o.x, 0, z);
-      if (z > 18) { scene.remove(o.g); obstacles.splice(i, 1); continue; }
+      if (z > 18) { drop(o.g); obstacles.splice(i, 1); continue; }
       if (S.mode === 'playing' && !o.passed && z > 2.2) { o.passed = true; const near = Math.abs(S.x - o.x) < 1.9 && o.meta.kind === 'block' && S.y <= 0.01; if (near && Math.abs(S.x - o.x) > 1.1) { say('near'); S.bonus += 50; bumpCombo(2); popText('قريبة! +٥٠'); mp('near', 1); } }
       if (S.mode === 'playing' && S.jet <= 0 && z > -4 && z < 4 && collide(o)) {
         if (S.inv > 0 || S.boots > 0) {
-          if (S.boots > 0) { emit(o.x, 1, z, '#ffd23f', 18, 5, 6, 0.6, 0.9, 12, S.speed * 0.3); audio.play('smash'); S.shake = Math.max(S.shake, 0.35); say('smash'); scene.remove(o.g); obstacles.splice(i, 1); }
+          if (S.boots > 0) { emit(o.x, 1, z, '#ffd23f', 18, 5, 6, 0.6, 0.9, 12, S.speed * 0.3); audio.play('smash'); S.shake = Math.max(S.shake, 0.35); say('smash'); drop(o.g); obstacles.splice(i, 1); }
         } else if (S.shield > 0) {
-          S.shield--; S.inv = 1.2; S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); scene.remove(o.g); obstacles.splice(i, 1);
+          S.shield--; S.inv = 1.2; S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); drop(o.g); obstacles.splice(i, 1);
         } else { gameOver(); }
       }
     }
@@ -1461,10 +1500,10 @@ export async function startGame(root, opts = {}) {
       const dx = c.x - S.x, dy = c.y - (S.y + 0.9), dz = S.dist - c.d;
       if (S.mode === 'playing' && dx * dx + dy * dy * 0.5 + dz * dz < (magnet ? 1.4 : 1.1)) {
         const cv = (S.mult > 0 ? 2 : 1) * (S.rush > 0 ? 2 : 1); S.runCoins += cv; S.streak++; bumpCombo(1); S.bonus += Math.floor(S.combo / 3); audio.play('coin'); emit(c.x, c.y, dz, '#ffe14d', 7, 2.2, 4, 0.35, 0.5, 8);
-        scene.remove(c.g); coinsE.splice(i, 1); coinV.textContent = AD(S.runCoins);
+        drop(c.g); coinsE.splice(i, 1); coinV.textContent = AD(S.runCoins);
         if (S.streak % 12 === 0) say('coin'); continue;
       }
-      if (dz > 12) { scene.remove(c.g); coinsE.splice(i, 1); }
+      if (dz > 12) { drop(c.g); coinsE.splice(i, 1); }
     }
     for (let i = boots.length - 1; i >= 0; i--) {
       const b = boots[i]; const z = S.dist - b.d;
@@ -1472,9 +1511,9 @@ export async function startGame(root, opts = {}) {
       if (S.mode === 'playing' && S.jet > 0) { /* flying over */ }
       if (S.mode === 'playing' && Math.abs(b.x - S.x) < 0.9 && Math.abs(z) < 1.1 && S.y < 1.8) {
         const ty = b.type || 'boots'; activatePow(ty, perk); emit(b.x, 1, z, '#ff7a3d', 24, 4, 6, 0.5, 0.8, 5);
-        scene.remove(b.g); boots.splice(i, 1); continue;
+        drop(b.g); boots.splice(i, 1); continue;
       }
-      if (z > 12) { scene.remove(b.g); boots.splice(i, 1); }
+      if (z > 12) { drop(b.g); boots.splice(i, 1); }
     }
 
     // character
@@ -1545,16 +1584,21 @@ export async function startGame(root, opts = {}) {
   async function loadBuiltinFaces() {
     for (const c of CHARACTERS) { if (!c.faceImg || (store.get('face.' + c.id, '') || '')) continue; try { faceTexCache[c.id] = faceTexFrom(await loadImg(c.faceImg)); } catch (e) { /* ignore */ } }
   }
-  const faceIds = () => CHARACTERS.map((c) => c.id).concat(['c1', 'c2', 'c3', 'c4']);
+  const faceIds = () => CHARACTERS.map((c) => c.id).concat(CR.CUSTOM_IDS);
   const faceBytes = (except) => faceIds().reduce((n, id) => n + (id === except ? 0 : (store.get('face.' + id, '') || '').length), 0);
 
-  // ---------- character editor ----------
+  // ---------- character creator ----------
   const editor = el('div', 'sk-layer sk-modal sk-hidden'); const sheet = el('div', 'sk-sheet'); editor.append(sheet);
-  const pv = el('img'); const nameIn = el('input'); nameIn.type = 'text'; nameIn.maxLength = 14; nameIn.placeholder = 'اسم الشخصية';
+  const pvc = el('canvas', 'ed-pv'); pvc.width = 200; pvc.height = 240;
+  const nameIn = el('input'); nameIn.type = 'text'; nameIn.maxLength = 14; nameIn.placeholder = 'اسم الشخصية';
   const photoIn = el('input'); photoIn.type = 'file'; photoIn.accept = 'image/*'; photoIn.style.display = 'none';
   const photoBtn = el('label', 'sk-btn sk-blue sk-sm', '📷 صورة وشّك'); photoBtn.append(photoIn);
   const edNote = el('small', '', 'الصورة بتتحوّل لوش كرتون على موبايلك بس. مش بتتبعت ولا بتترفع لأي حد.');
-  const topRow = el('div', 'ed-top'); const colA = el('div', 'ed-col'); colA.append(nameIn, photoBtn); topRow.append(pv, colA);
+  const randBtn = el('button', 'sk-chip', '🎲 عشوائي'); const codeBtn = el('button', 'sk-chip', '📤 كود الشخصية'); const impBtn = el('button', 'sk-chip', '📥 من كود');
+  const toolRow = el('div', 'sk-chips'); toolRow.append(randBtn, codeBtn, impBtn);
+  const topRow = el('div', 'ed-top'); const colA = el('div', 'ed-col'); colA.append(nameIn, photoBtn, toolRow); topRow.append(pvc, colA);
+  const codeIn = el('input'); codeIn.type = 'text'; codeIn.placeholder = 'الصق كود الشخصية هنا (SKC1-...)'; codeIn.style.display = 'none'; codeIn.dir = 'ltr';
+  const tabsBox = el('div', 'sk-chips ed-tabs');
   const cropBox = el('div', 'sk-crop'); cropBox.style.display = 'none'; const cropCv = el('canvas'); cropCv.width = cropCv.height = 240; cropBox.append(cropCv);
   const zoomIn = el('input'); zoomIn.type = 'range'; zoomIn.min = 1; zoomIn.max = 3.5; zoomIn.step = 0.01; zoomIn.value = 1; zoomIn.style.display = 'none';
   const cropHint = el('small', '', 'حرّك الصورة وكبّرها لحد ما الوش يبقى جوه الدايرة'); cropHint.style.display = 'none'; cropHint.style.textAlign = 'center';
@@ -1562,70 +1606,172 @@ export async function startGame(root, opts = {}) {
   const rowsBox = el('div'); rowsBox.style.cssText = 'display:flex;flex-direction:column;gap:10px';
   const saveBtn = el('button', 'sk-btn sk-green', 'حفظ'); const resetBtn = el('button', 'sk-btn sk-red', 'رجّع الأصل'); const cancelBtn = el('button', 'sk-btn sk-blue', 'إلغاء');
   const actions = el('div', 'sk-actions'); actions.append(saveBtn, resetBtn, cancelBtn);
-  sheet.append(el('h3', '', 'شخصيتك'), topRow, edNote, cropBox, cropHint, zoomIn, useBtn, rowsBox, actions);
-  const SKINS = ['#f1c9a0', '#e3b08a', '#d9a06b', '#c98d5a', '#b97a4a', '#8d5a3a'], HAIRS = ['#1a1010', '#3a2418', '#6b4423', '#a0662a', '#d8b46a', '#8a8a8a'];
-  const SHIRTS = ['#f4c20d', '#2f9e8f', '#e85d9a', '#2f6fb3', '#c0392b', '#6a2c70', '#e9e3d3', '#3b3b46'], COVERC = ['#c0392b', '#1f1f2a', '#e87a1e', '#f3e6c8', '#7a4bd1', '#2f6fb3', '#1f9d8b', '#e85d9a'];
+  sheet.append(el('h3', '', 'شخصيتك'), topRow, codeIn, edNote, tabsBox, cropBox, cropHint, zoomIn, useBtn, rowsBox, actions);
+  const SKINS = ['#f1c9a0', '#e3b08a', '#d9a06b', '#c98d5a', '#b97a4a', '#8d5a3a'], HAIRS = ['#1a1010', '#3a2418', '#6b4423', '#a0662a', '#d8b46a', '#8a8a8a', '#c0392b', '#7a4bd1'];
+  const COVERC = ['#c0392b', '#1f1f2a', '#e87a1e', '#f3e6c8', '#7a4bd1', '#2f6fb3', '#1f9d8b', '#e85d9a'];
   const COVERS = [['none', 'بدون'], ['cap', 'كاب'], ['tarha', 'طرحة'], ['turban', 'عمة']];
-  let D = null, CR = null, pvT = 0, armT = 0;
+  let D = null, CRP = null, pvT = 0, armT = 0, pvTimer = 0;
+  const unlockPv = () => {};
+  // draft helpers ---------------------------------------------------------
+  const recOf = () => ({ id: D.id, name: D.name, perk: D.perk, skin: D.skin, shirt: D.look ? D.look.top : D.shirt, cover: D.cover, coverColor: D.coverColor, hairColor: D.hair, face: D.face !== 'none', look: D.look ? CR.sanitizeLook(D.look) : undefined, phrases: CR.cleanPhrases(D.phrases), voice: D.voice === 'orig' ? 'normal' : D.voice });
   const draftDefOf = () => {
-    const base = D.custom ? customDef({ id: D.id, name: D.name, perk: D.perk, skin: D.skin, shirt: D.shirt, cover: D.cover, coverColor: D.coverColor, hairColor: D.hair, face: false }) : Object.assign({}, CHARACTERS.find((c) => c.id === D.id), { skin: D.skin, shirt: D.shirt, hairColor: D.hair, cover: D.cover === 'none' ? 'none' : D.cover, coverColor: D.coverColor });
+    let base;
+    if (D.kind === 'custom') base = customDef(recOf());
+    else {
+      const raw = CHARACTERS.concat(CR.ANIMALS).find((c) => c.id === D.id);
+      base = Object.assign({}, builtDef(raw), { skin: D.skin, shirt: D.shirt, hairColor: D.hair, cover: D.cover, coverColor: D.coverColor });
+    }
     base.id = '__draft'; base.faceKey = D.face === 'new' ? '__draft' : (D.face === 'keep' ? D.id : undefined); return base;
   };
-  function refreshPreview() {
-    clearTimeout(pvT); pvT = setTimeout(() => { draftDef = draftDefOf(); makePortraits('__draft'); draftDef = null; if (draftPortrait) pv.src = draftPortrait; }, 50);
+  // live rotating 3D preview (second scene rendered by the same renderer into a small target) ----
+  let pv = null;
+  function pvInit() {
+    if (pv) return; const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#b0a090', 2.4)); const dl = new THREE.DirectionalLight('#fff', 2.6); dl.position.set(-3, 5, -6); sc.add(dl);
+    const cam = new THREE.PerspectiveCamera(30, 200 / 240, 0.1, 50); cam.position.set(0, 1.15, -5.6); cam.lookAt(0, 1.0, 0);
+    pv = { sc, cam, rt: new THREE.WebGLRenderTarget(200, 240, { samples: 4 }), buf: new Uint8Array(200 * 240 * 4), img: pvc.getContext('2d').createImageData(200, 240), rig: null, ang: 0.5 };
   }
-  function swRow(title, colors, key) {
+  function pvRebuild() {
+    if (!D) return; pvInit(); if (pv.rig) pv.sc.remove(pv.rig.root);
+    try { pv.rig = buildCharacter(draftDefOf()); pv.sc.add(pv.rig.root); animateChar(pv.rig, 0.6, 'run', pv.rig.def.style, 0.016); } catch (e) { console.error(e); }
+  }
+  function pvDraw() {
+    if (!pv || !pv.rig || glLost) return;
+    pv.ang += 0.05; pv.rig.root.rotation.y = pv.ang; animateChar(pv.rig, 1, 'run', pv.rig.def.style, 0.05);
+    const prev = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+    renderer.setRenderTarget(pv.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(pv.sc, pv.cam);
+    renderer.readRenderTargetPixels(pv.rt, 0, 0, 200, 240, pv.buf); renderer.setRenderTarget(null); renderer.setClearColor(prev, prevA);
+    const d = pv.img.data, W = 200, Hh = 240;
+    for (let y = 0; y < Hh; y++) { const so = (Hh - 1 - y) * W * 4, dO = y * W * 4; for (let i = 0; i < W * 4; i++) d[dO + i] = pv.buf[so + i]; }
+    pvc.getContext('2d').putImageData(pv.img, 0, 0);
+  }
+  const pvStart = () => { clearInterval(pvTimer); pvTimer = setInterval(pvDraw, 90); };
+  const pvStop = () => { clearInterval(pvTimer); pvTimer = 0; if (pv && pv.rig) { pv.sc.remove(pv.rig.root); pv.rig = null; } };
+  function refreshPreview() { clearTimeout(pvT); pvT = setTimeout(pvRebuild, 40); }
+  const closeEditor = () => { show(editor, false); pvStop(); delete faceTexCache.__draft; };
+  // option rows -----------------------------------------------------------
+  const touch = () => { D.touched = true; renderEd(); };
+  function swRow(title, colors, o, key) {
     const w = el('div'); w.append(el('label', 'sk-t', title)); const r = el('div', 'sk-chips'); r.style.marginTop = '6px';
-    colors.forEach((c) => { const b = el('button', 'sk-sw' + (D[key] === c ? ' sk-on' : '')); b.style.background = c; b.addEventListener('click', () => { D[key] = c; D.touched = true; renderEd(); }); r.append(b); }); w.append(r); return w;
+    colors.forEach((c) => { const b = el('button', 'sk-sw' + (o[key] === c ? ' sk-on' : '')); b.style.background = c; b.addEventListener('click', () => { o[key] = c; touch(); }); r.append(b); }); w.append(r); return w;
   }
-  function chipRow(title, list, key, onPick) {
+  function chipRow(title, list, o, key, after) {
     const w = el('div'); w.append(el('label', 'sk-t', title)); const r = el('div', 'sk-chips'); r.style.marginTop = '6px';
-    list.forEach(([v, t]) => { const b = el('button', 'sk-chip' + (D[key] === v ? ' sk-on' : ''), t); b.addEventListener('click', () => { D[key] = v; D.touched = true; renderEd(); }); r.append(b); }); w.append(r); return w;
+    list.forEach(([v, t]) => { const b = el('button', 'sk-chip' + (o[key] === v ? ' sk-on' : ''), t); b.addEventListener('click', () => { o[key] = v; if (after) after(); touch(); }); r.append(b); }); w.append(r); return w;
   }
+  function toggleRow(title, o, key) {
+    const b = el('button', 'sk-chip' + (o[key] ? ' sk-on' : ''), title + (o[key] ? ' ✓' : '')); b.addEventListener('click', () => { o[key] = o[key] ? 0 : 1; touch(); }); return b;
+  }
+  function talkRows() {
+    const w = el('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    w.append(el('label', 'sk-t', `جُمل الشخصية (${AD(D.phrases.length)} من ${AD(CR.MAX_PHRASES)})`));
+    w.append(el('small', '', 'الشخصية بتقول واحدة منهم عشوائي وهي بتجري.'));
+    D.phrases.forEach((p, i) => {
+      const r = el('div', 'sk-trk'); const sp = el('span'); sp.textContent = p; const x = el('b', '', '✕');
+      x.addEventListener('click', () => { D.phrases.splice(i, 1); D.touched = true; D.phr = true; renderEd(); }); r.append(sp, x); w.append(r);
+    });
+    if (D.phrases.length < CR.MAX_PHRASES) {
+      const inp = el('input'); inp.type = 'text'; inp.maxLength = 40; inp.placeholder = 'اكتب جملة جديدة'; const add = el('button', 'sk-chip sk-on', '＋ ضيف');
+      const doAdd = () => { const t = inp.value.trim(); if (!t) return; D.phrases.push(t.slice(0, 40)); D.touched = true; D.phr = true; renderEd(); };
+      add.addEventListener('click', doAdd); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } });
+      const r = el('div', 'sk-chips'); r.style.alignItems = 'center'; inp.style.flex = '1'; r.append(inp, add); w.append(r);
+    } else w.append(el('small', '', 'وصلت للحد الأقصى. امسح جملة عشان تضيف غيرها.'));
+    const vl = CR.VOICES.map(([v, t]) => [v, t]); if (D.hasOrigVoice) vl.unshift(['orig', 'الأصلي']);
+    w.append(chipRow('نبرة الصوت', vl, D, 'voice', () => { D.voiceT = true; }));
+    const tst = el('button', 'sk-chip', '🔊 جرّب الصوت'); tst.addEventListener('click', () => { const dd = draftDefOf(); speakPhrase(D.phrases[0] || 'يلا بينا يا باشا', { voice: D.voice === 'orig' ? (dd.voice || CR.voiceOf('normal')) : CR.voiceOf(D.voice) }); }); w.append(tst);
+    return w;
+  }
+  const TABS = { custom: [['body', 'الجسم'], ['hair', 'الشعر'], ['clothes', 'الهدوم'], ['acc', 'إكسسوارات'], ['talk', 'كلام'], ['gen', 'عام']], built: [['look', 'الشكل'], ['talk', 'كلام']], animal: [['look', 'اللون'], ['talk', 'كلام']] };
   function renderEd() {
-    rowsBox.innerHTML = '';
-    rowsBox.append(chipRow('الغطا', COVERS, 'cover'));
-    if (D.cover !== 'none') rowsBox.append(swRow('لون الغطا', COVERC, 'coverColor'));
-    rowsBox.append(swRow('لون القميص', SHIRTS, 'shirt'), swRow('لون الشعر', HAIRS, 'hair'), swRow('لون البشرة', SKINS, 'skin'));
-    if (D.custom) rowsBox.append(chipRow('القدرة الخاصة', PERKS, 'perk'));
-    if (D.face !== 'none' && (D.face === 'new' || D.face === 'keep')) { const b = el('button', 'sk-chip', 'شيل الصورة وارجع للوش الكرتون'); b.addEventListener('click', () => { D.face = 'none'; D.touched = true; renderEd(); }); rowsBox.append(b); }
-    resetBtn.textContent = D.custom ? 'امسح الشخصية' : 'رجّع الأصل';
-    resetBtn.style.display = (D.custom && D.isNew) || (!D.custom && !D.edited) ? 'none' : '';
+    tabsBox.innerHTML = ''; rowsBox.innerHTML = '';
+    TABS[D.kind].forEach(([k, t]) => { const b = el('button', 'sk-chip' + (D.tab === k ? ' sk-on' : ''), t); b.addEventListener('click', () => { D.tab = k; renderEd(); }); tabsBox.append(b); });
+    const L = D.look, tab = D.tab, girl = L && L.gender === 'g';
+    if (D.kind === 'custom') {
+      if (tab === 'body') {
+        rowsBox.append(chipRow('النوع', CR.GENDERS, L, 'gender', () => { if (!CR.OUTFITS.find((o) => o[0] === L.outfit)[2].includes(L.gender === 'g' ? 'g' : 'b')) L.outfit = 'youth'; if (L.gender === 'g') { L.mustache = 0; L.beard = 0; L.goatee = 0; } }));
+        rowsBox.append(chipRow('الطول', CR.HEIGHTS, L, 'height'), chipRow('الجسم', CR.BUILDS, L, 'build'), swRow('لون البشرة', SKINS, D, 'skin'));
+      } else if (tab === 'hair') {
+        rowsBox.append(chipRow('الشعر', CR.HAIRSTYLES, L, 'hair'), swRow('لون الشعر', HAIRS, D, 'hair'));
+        if (D.cover !== 'none') rowsBox.append(el('small', '', 'الغطا اللي على راسك مغطي الشعر. غيّره من تبويب "عام".'));
+      } else if (tab === 'clothes') {
+        rowsBox.append(chipRow('الهدوم', CR.OUTFITS.filter((o) => o[2].includes(girl ? 'g' : 'b')).map((o) => [o[0], o[1]]), L, 'outfit'));
+        const bl = { girl_dress: 'لون الحزام', girl_skirt: 'لون الجيبة', abaya: 'لون العباية', galabeya: 'لون السروال', farmer: 'لون السروال', mech: null }[L.outfit] || 'لون البنطلون';
+        rowsBox.append(swRow(L.outfit === 'abaya' ? 'لون الجلابية' : (L.outfit === 'mech' ? 'لون الأفرول' : (L.outfit === 'galabeya' || L.outfit === 'farmer' ? 'لون الجلابية' : 'لون الجزء الفوقاني')), CR.COLORS_TOP, L, 'top'));
+        if (bl) rowsBox.append(swRow(bl, CR.COLORS_BOTTOM, L, 'bottom'));
+        rowsBox.append(swRow('لون الحذاء', CR.COLORS_SHOE, L, 'shoe'));
+      } else if (tab === 'acc') {
+        if (!girl) { rowsBox.append(chipRow('الشنب', CR.MUSTACHES, L, 'mustache')); const r = el('div', 'sk-chips'); r.append(toggleRow('دقن', L, 'beard'), toggleRow('سكسوكة', L, 'goatee')); rowsBox.append(r); }
+        const r2 = el('div', 'sk-chips'); r2.append(toggleRow('نضارة', L, 'glasses'), toggleRow('سلسلة دهب', L, 'chain')); rowsBox.append(r2, swRow('لون العينين', CR.COLORS_EYE, L, 'eye'));
+      } else if (tab === 'talk') rowsBox.append(talkRows());
+      else {
+        rowsBox.append(chipRow('الغطا', COVERS, D, 'cover'));
+        if (D.cover !== 'none') rowsBox.append(swRow('لون الغطا', COVERC, D, 'coverColor'));
+        rowsBox.append(chipRow('القدرة الخاصة', PERKS, D, 'perk'));
+        if (D.face !== 'none') { const b = el('button', 'sk-chip', 'شيل الصورة وارجع للوش الكرتون'); b.addEventListener('click', () => { D.face = 'none'; touch(); }); rowsBox.append(b); }
+      }
+    } else if (tab === 'talk') rowsBox.append(talkRows());
+    else if (D.kind === 'animal') rowsBox.append(swRow('لون الفرو', CR.FURS, D, 'skin'));
+    else {
+      rowsBox.append(chipRow('الغطا', COVERS, D, 'cover'));
+      if (D.cover !== 'none') rowsBox.append(swRow('لون الغطا', COVERC, D, 'coverColor'));
+      rowsBox.append(swRow('لون القميص', ['#f4c20d', '#2f9e8f', '#e85d9a', '#2f6fb3', '#c0392b', '#6a2c70', '#e9e3d3', '#3b3b46'], D, 'shirt'), swRow('لون الشعر', HAIRS, D, 'hair'), swRow('لون البشرة', SKINS, D, 'skin'));
+      if (D.face !== 'none') { const b = el('button', 'sk-chip', 'شيل الصورة وارجع للوش الكرتون'); b.addEventListener('click', () => { D.face = 'none'; touch(); }); rowsBox.append(b); }
+    }
+    const cu = D.kind === 'custom';
+    photoBtn.style.display = D.kind === 'animal' ? 'none' : ''; edNote.style.display = D.kind === 'animal' ? 'none' : '';
+    randBtn.style.display = cu ? '' : 'none'; codeBtn.style.display = cu && !D.isNew ? '' : 'none'; impBtn.style.display = cu && D.isNew ? '' : 'none';
+    resetBtn.textContent = cu ? 'امسح الشخصية' : 'رجّع الأصل';
+    resetBtn.style.display = (cu && D.isNew) || (!cu && !D.edited) ? 'none' : '';
     refreshPreview();
   }
   function openEditor(id) {
-    const hadFace = (id) => !!faceTexCache[id];
+    const hadFace = (x) => !!faceTexCache[x];
+    codeIn.style.display = 'none'; codeIn.value = '';
     if (id == null) {
-      const used = new Set(profile.customs.map((c) => c.id)); const nid = ['c1', 'c2', 'c3', 'c4'].find((x) => !used.has(x)); if (!nid) return;
-      D = { id: nid, custom: true, isNew: true, name: '', skin: '#d9a06b', hair: '#2a1a12', shirt: '#2f9e8f', cover: 'none', coverColor: '#c0392b', perk: 'magnet', face: 'none' };
+      const used = new Set(profile.customs.map((c) => c.id)); const nid = CR.CUSTOM_IDS.find((x) => !used.has(x)); if (!nid) return;
+      D = { id: nid, kind: 'custom', isNew: true, name: '', skin: '#d9a06b', hair: '#2a1a12', shirt: '#2f9e8f', cover: 'none', coverColor: '#c0392b', perk: 'magnet', face: 'none', look: CR.defaultLook(), phrases: [], voice: 'normal', tab: 'body' };
     } else {
       const d = getDef(id); if (!d) return;
-      D = { id, custom: !!d.custom, isNew: false, edited: !!d.edited, name: d.name, skin: d.skin, hair: d.hairColor || '#3a2418', shirt: d.shirt, cover: d.cover || 'none', coverColor: d.coverColor || '#c0392b', perk: d.perk, face: d.faceKey && hadFace(id) ? 'keep' : 'none' };
+      const raw = d.custom ? null : CHARACTERS.concat(CR.ANIMALS).find((c) => c.id === id);
+      const kind = d.custom ? 'custom' : (d.animal ? 'animal' : 'built');
+      const pr = profile.phr[id];
+      D = { id, kind, isNew: false, edited: !!d.edited, name: d.name, skin: d.skin, hair: d.hairColor || '#3a2418', shirt: d.shirt, cover: d.cover || 'none', coverColor: d.coverColor || '#c0392b', perk: d.perk, face: d.faceKey && hadFace(id) ? 'keep' : 'none',
+        look: d.custom ? CR.sanitizeLook(d.look) : null, phrases: d.custom ? CR.cleanPhrases(d.phrases) : (Array.isArray(pr) ? CR.cleanPhrases(pr) : CR.cleanPhrases(raw.phrases)),
+        voice: d.custom ? (d.voiceKey || 'normal') : (profile.voices[id] || (raw.voice ? 'orig' : 'normal')), hasOrigVoice: !!(raw && raw.voice), tab: kind === 'custom' ? 'body' : 'look' };
     }
-    nameIn.value = D.name; D.nameOrig = D.name; cropBox.style.display = zoomIn.style.display = cropHint.style.display = useBtn.style.display = 'none'; CR = null;
-    show(editor, true); renderEd();
+    nameIn.value = D.name; D.nameOrig = D.name; cropBox.style.display = zoomIn.style.display = cropHint.style.display = useBtn.style.display = 'none'; CRP = null;
+    show(editor, true); renderEd(); pvStart();
   }
   nameIn.addEventListener('input', () => { D.name = nameIn.value; });
-  cancelBtn.addEventListener('click', () => { audio.play('click'); show(editor, false); delete faceTexCache.__draft; });
+  cancelBtn.addEventListener('click', () => { audio.play('click'); closeEditor(); });
+  randBtn.addEventListener('click', () => {
+    audio.play('click'); D.look = CR.randomLook(); D.skin = pick(SKINS); D.hair = pick(HAIRS); D.touched = true; D.tab = 'body'; D.face = 'none'; renderEd();
+  });
+  codeBtn.addEventListener('click', () => { audio.play('click'); const c = CR.encodeChar(recOf()); copyText(c); codeIn.style.display = ''; codeIn.value = c; showToast('نسخت كود الشخصية. ابعته لصاحبك'); });
+  impBtn.addEventListener('click', () => { audio.play('click'); codeIn.style.display = codeIn.style.display === 'none' ? '' : 'none'; });
+  codeIn.addEventListener('input', () => {
+    if (!D.isNew) return; const r = CR.decodeChar(codeIn.value); if (!r) return;
+    D.name = r.name; nameIn.value = r.name; D.perk = r.perk; D.skin = r.skin; D.hair = r.hairColor; D.cover = r.cover; D.coverColor = r.coverColor; D.look = r.look; D.phrases = r.phrases; D.voice = r.voice; D.touched = true; D.tab = 'body';
+    codeIn.style.display = 'none'; showToast('تمام، الشخصية اتحمّلت. دوس حفظ'); renderEd();
+  });
   // cropper
   function drawCrop() {
-    const x = cropCv.getContext('2d'); x.fillStyle = '#222'; x.fillRect(0, 0, 240, 240); if (!CR) return;
-    const iw = CR.img.naturalWidth, ih = CR.img.naturalHeight, sc = Math.max(240 / iw, 240 / ih) * CR.zoom, w = iw * sc, h = ih * sc;
-    CR.ox = Math.max(-(w - 240) / 2, Math.min((w - 240) / 2, CR.ox)); CR.oy = Math.max(-(h - 240) / 2, Math.min((h - 240) / 2, CR.oy));
-    x.drawImage(CR.img, 120 - w / 2 + CR.ox, 120 - h / 2 + CR.oy, w, h);
+    const x = cropCv.getContext('2d'); x.fillStyle = '#222'; x.fillRect(0, 0, 240, 240); if (!CRP) return;
+    const iw = CRP.img.naturalWidth, ih = CRP.img.naturalHeight, sc = Math.max(240 / iw, 240 / ih) * CRP.zoom, w = iw * sc, h = ih * sc;
+    CRP.ox = Math.max(-(w - 240) / 2, Math.min((w - 240) / 2, CRP.ox)); CRP.oy = Math.max(-(h - 240) / 2, Math.min((h - 240) / 2, CRP.oy));
+    x.drawImage(CRP.img, 120 - w / 2 + CRP.ox, 120 - h / 2 + CRP.oy, w, h);
   }
   photoIn.addEventListener('change', () => {
     const f = photoIn.files && photoIn.files[0]; if (!f) return;
     const fr = new FileReader();
-    fr.onload = () => loadImg(fr.result).then((img) => { CR = { img, ox: 0, oy: 0, zoom: 1 }; zoomIn.value = 1; cropBox.style.display = ''; zoomIn.style.display = ''; cropHint.style.display = ''; useBtn.style.display = ''; drawCrop(); }).catch(() => showToast('مقدرتش أفتح الصورة دي'));
+    fr.onload = () => loadImg(fr.result).then((img) => { CRP = { img, ox: 0, oy: 0, zoom: 1 }; zoomIn.value = 1; cropBox.style.display = ''; zoomIn.style.display = ''; cropHint.style.display = ''; useBtn.style.display = ''; drawCrop(); }).catch(() => showToast('مقدرتش أفتح الصورة دي'));
     fr.onerror = () => showToast('مقدرتش أقرا الصورة'); fr.readAsDataURL(f); photoIn.value = '';
   });
-  zoomIn.addEventListener('input', () => { if (CR) { CR.zoom = +zoomIn.value; drawCrop(); } });
+  zoomIn.addEventListener('input', () => { if (CRP) { CRP.zoom = +zoomIn.value; drawCrop(); } });
   let dragP = null;
-  cropCv.addEventListener('pointerdown', (e) => { if (!CR) return; dragP = { x: e.clientX, y: e.clientY }; try { cropCv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-  cropCv.addEventListener('pointermove', (e) => { if (!dragP || !CR) return; const k = 240 / cropCv.getBoundingClientRect().width; CR.ox += (e.clientX - dragP.x) * k; CR.oy += (e.clientY - dragP.y) * k; dragP = { x: e.clientX, y: e.clientY }; drawCrop(); });
+  cropCv.addEventListener('pointerdown', (e) => { if (!CRP) return; dragP = { x: e.clientX, y: e.clientY }; try { cropCv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+  cropCv.addEventListener('pointermove', (e) => { if (!dragP || !CRP) return; const k = 240 / cropCv.getBoundingClientRect().width; CRP.ox += (e.clientX - dragP.x) * k; CRP.oy += (e.clientY - dragP.y) * k; dragP = { x: e.clientX, y: e.clientY }; drawCrop(); });
   const endDrag = () => { dragP = null; }; cropCv.addEventListener('pointerup', endDrag); cropCv.addEventListener('pointercancel', endDrag);
-  cropCv.addEventListener('wheel', (e) => { if (!CR) return; e.preventDefault(); CR.zoom = Math.max(1, Math.min(3.5, CR.zoom - e.deltaY * 0.002)); zoomIn.value = CR.zoom; drawCrop(); }, { passive: false });
+  cropCv.addEventListener('wheel', (e) => { if (!CRP) return; e.preventDefault(); CRP.zoom = Math.max(1, Math.min(3.5, CRP.zoom - e.deltaY * 0.002)); zoomIn.value = CRP.zoom; drawCrop(); }, { passive: false });
   // turn the crop into a small cartoon face + pick colours from it
   function makeFaceCanvas() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 72; const x = cv.getContext('2d'); x.drawImage(cropCv, 0, 0, 72, 72);
@@ -1642,9 +1788,9 @@ export async function startGame(root, opts = {}) {
     return { cv, skin: hex(skin), hair, hairLum: (hair[0] * 0.3 + hair[1] * 0.59 + hair[2] * 0.11) };
   }
   useBtn.addEventListener('click', () => {
-    if (!CR) return; audio.play('click');
+    if (!CRP) return; audio.play('click');
     const r = makeFaceCanvas(); D.faceCanvas = r.cv; D.face = 'new'; D.skin = r.skin; if (r.hairLum < 120) D.hair = '#' + r.hair.map((v) => Math.round(v * 0.8).toString(16).padStart(2, '0')).join(''); D.touched = true;
-    faceTexCache.__draft = faceTexFrom(r.cv); CR = null; cropBox.style.display = zoomIn.style.display = cropHint.style.display = useBtn.style.display = 'none'; renderEd();
+    faceTexCache.__draft = faceTexFrom(r.cv); CRP = null; cropBox.style.display = zoomIn.style.display = cropHint.style.display = useBtn.style.display = 'none'; renderEd();
   });
   let armed = '';
   const arm = (what, btn, label) => { if (armed === what) { armed = ''; return true; } armed = what; btn.textContent = 'متأكد؟ دوس تاني'; clearTimeout(armT); armT = setTimeout(() => { armed = ''; btn.textContent = label; }, 3000); return false; };
@@ -1657,23 +1803,27 @@ export async function startGame(root, opts = {}) {
       store.set('face.' + id, url); faceTexCache[id] = faceTexFrom(D.faceCanvas);
     } else if (D.face === 'none') { store.set('face.' + id, ''); delete faceTexCache[id]; }
     delete faceTexCache.__draft;
-    if (D.custom) {
-      const rec = { id, name: nm || 'شخصية جديدة', perk: D.perk, skin: D.skin, shirt: D.shirt, cover: D.cover, coverColor: D.coverColor, hairColor: D.hair, face: faceFlag };
+    const phr = CR.cleanPhrases(D.phrases);
+    if (D.kind === 'custom') {
+      const rec = Object.assign(recOf(), { name: nm || 'شخصية جديدة', face: faceFlag });
       const i = profile.customs.findIndex((c) => c.id === id); if (i >= 0) profile.customs[i] = rec; else profile.customs.push(rec);
       S.unlocked.add(id); store.set('unlocked', [...S.unlocked].join(','));
     } else {
-      if (nm && nm !== CHARACTERS.find((c) => c.id === id).name) profile.names[id] = nm; else delete profile.names[id];
+      const raw = CHARACTERS.concat(CR.ANIMALS).find((c) => c.id === id);
+      if (nm && nm !== raw.name) profile.names[id] = nm; else delete profile.names[id];
       if (D.touched || D.face !== 'none') profile.looks[id] = { skin: D.skin, shirt: D.shirt, hairColor: D.hair, cover: D.cover, coverColor: D.coverColor, face: faceFlag };
+      if (D.phr || (profile.phr[id] !== undefined)) { if (JSON.stringify(phr) === JSON.stringify(CR.cleanPhrases(raw.phrases)) && profile.phr[id] === undefined) { /* unchanged */ } else profile.phr[id] = phr; }
+      if (D.voiceT) { if (D.voice === 'orig' || (D.voice === 'normal' && !raw.voice)) delete profile.voices[id]; else profile.voices[id] = D.voice; }
     }
-    saveProfile(); show(editor, false); makePortraits(id); setCharacter(id); S.charId = id; store.set('char', id); renderCards();
+    saveProfile(); closeEditor(); makePortraits(id); setCharacter(id); S.charId = id; store.set('char', id); renderCards();
     const sel = cards.children[allDefs().findIndex((x) => x.id === id)]; if (sel && sel.scrollIntoView) { try { sel.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* ignore */ } }
   });
   resetBtn.addEventListener('click', () => {
-    const label = D.custom ? 'امسح الشخصية' : 'رجّع الأصل'; if (!arm('reset', resetBtn, label)) return;
+    const cu = D.kind === 'custom', label = cu ? 'امسح الشخصية' : 'رجّع الأصل'; if (!arm('reset', resetBtn, label)) return;
     const id = D.id; store.set('face.' + id, ''); delete faceTexCache[id]; delete faceTexCache.__draft;
-    if (D.custom) { profile.customs = profile.customs.filter((c) => c.id !== id); S.unlocked.delete(id); store.set('unlocked', [...S.unlocked].join(',')); if (S.charId === id) { S.charId = 'lembi'; store.set('char', 'lembi'); } delete portraits[id]; }
-    else { delete profile.looks[id]; delete profile.names[id]; }
-    saveProfile(); show(editor, false); if (!D.custom) makePortraits(id); setCharacter(S.charId); renderCards();
+    if (cu) { profile.customs = profile.customs.filter((c) => c.id !== id); S.unlocked.delete(id); store.set('unlocked', [...S.unlocked].join(',')); if (S.charId === id) { S.charId = 'lembi'; store.set('char', 'lembi'); } delete portraits[id]; }
+    else { delete profile.looks[id]; delete profile.names[id]; delete profile.phr[id]; delete profile.voices[id]; }
+    saveProfile(); closeEditor(); if (!cu) makePortraits(id); setCharacter(S.charId); renderCards();
   });
   editBtn.addEventListener('click', () => { audio.init(); audio.play('click'); openEditor(S.charId); });
 
@@ -1821,8 +1971,21 @@ export async function startGame(root, opts = {}) {
   bubble.before(editor, settings, reviveL, hub, shareL);
 
   // ---------- go ----------
+  prog('جاري تحميل الوشوش والصور… ٧٠٪');
   await Promise.all(faceIds().map(loadFace));
   await loadBuiltinFaces();
+  await Promise.all(CHARACTERS.filter((c) => c.art).map((c) => loadImg(c.art).catch(() => null)));
+  prog('جاري تجهيز الشارع… ٩٠٪');
+  // warm-up: build one of every obstacle / pickup and render once, so shaders and geometry are ready before the first run (no hitch when something first appears)
+  (function warmUp() {
+    const tmp = [];
+    try {
+      Object.keys(OBSTACLE_BUILD).forEach((k) => { try { const b = OBSTACLE_BUILD[k](); b.g.position.set(0, 0, -8); scene.add(b.g); tmp.push(b.g); } catch (e) { /* skip */ } });
+      try { const c0 = makeCoin(); c0.position.set(0, 1, -6); scene.add(c0); tmp.push(c0); const b0 = makeBoots(); b0.position.set(1, 1, -6); scene.add(b0); tmp.push(b0); ['magnet', 'mult', 'jet', 'star'].forEach((t) => { const p0 = makePow(t); p0.position.set(-1, 1, -6); scene.add(p0); tmp.push(p0); }); } catch (e) { /* skip */ }
+      renderer.compile(scene, camera); renderer.render(scene, camera);
+    } catch (e) { /* warm-up is optional */ }
+    tmp.forEach(drop);
+  })();
   makePortraits();
   setCharacter(S.charId); resetRun(); toMenu();
   let last = performance.now();
@@ -1832,16 +1995,34 @@ export async function startGame(root, opts = {}) {
     updateCamera(dt || 0.016);
   }
   let slowAcc = 1 / 40, slowT = 0;
+  // auto quality: first lower the render resolution, then the quality level, when the frame rate stays low
+  function degrade() {
+    if (dynRes > 0.65) { dynRes = Math.max(0.6, dynRes - 0.15); applyRes(true); showToast('نزّلت دقة الصورة شوية عشان اللعبة تمشي أسلس'); }
+    else if (qName !== 'low') { const nq = qName === 'high' ? 'med' : 'low'; dynRes = 1; applyQuality(nq, true); showToast('نزّلت الجودة عشان اللعبة تمشي أسلس'); }
+  }
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-    if (S.mode === 'playing' && raw < 0.5) { slowAcc = slowAcc * 0.97 + raw * 0.03; slowT += raw; if (slowT > 4 && slowAcc > 1 / 22 && qName !== 'low') { const nq = qName === 'high' ? 'med' : 'low'; slowT = -6; slowAcc = 1 / 40; applyQuality(nq, true); showToast('نزّلت الجودة عشان اللعبة تمشي أسلس'); } }
+    if (glLost) { requestAnimationFrame(frame); return; }
+    if (S.mode === 'playing' && raw < 0.5) { slowAcc = slowAcc * 0.97 + raw * 0.03; slowT += raw; if (slowT > 2.5 && slowAcc > 1 / 30) { slowT = -4; slowAcc = 1 / 40; degrade(); } }
     step(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   if (!opts.manual) requestAnimationFrame(frame);
 
+  // test/diagnostic helper: render any saved-character record (or built-in id) to an image
+  function shotOf(rec, ang, mode) {
+    pvInit(); const def = rec.animal || (typeof rec === 'string') ? getDef(rec.animal ? rec.id : rec) : customDef(Object.assign({ id: '__t', name: 't', perk: 'magnet', skin: '#d9a06b', cover: 'none', coverColor: '#c0392b', hairColor: '#2a1a12' }, rec));
+    const r = buildCharacter(def); pv.sc.add(r.root); r.root.rotation.y = ang || 0; animateChar(r, 0.5, mode || 'run', def.style, 0.016); animateChar(r, 0.5, mode || 'run', def.style, 0.016);
+    const prev = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+    renderer.setRenderTarget(pv.rt); renderer.setClearColor(0x6a8fc0, 1); renderer.clear(); renderer.render(pv.sc, pv.cam);
+    renderer.readRenderTargetPixels(pv.rt, 0, 0, 200, 240, pv.buf); renderer.setRenderTarget(null); renderer.setClearColor(prev, prevA); pv.sc.remove(r.root);
+    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 240; const cx = cv.getContext('2d'), im = cx.createImageData(200, 240);
+    for (let y = 0; y < 240; y++) for (let i = 0; i < 800; i++) im.data[y * 800 + i] = pv.buf[(239 - y) * 800 + i];
+    cx.putImageData(im, 0, 0); return cv.toDataURL('image/png');
+  }
   const api = {
+    shotOf, memory() { return JSON.stringify({ g: renderer.info.memory.geometries, t: renderer.info.memory.textures, p: renderer.info.programs ? renderer.info.programs.length : 0 }); },
     S, startRun, setPause, jump, slide, setLane, chooseChar, toMenu, openEditor, profile, activatePow, meta, gameOver, showRevive, finalOver, popText, camera, renderer, scene, THREE,
     setQuality(q) { applyQuality(q, true); },
     info() { return JSON.stringify(renderer.info.render); },
