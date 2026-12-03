@@ -7,6 +7,7 @@ import { KA } from './assets.js';
 import { KB } from './assets2.js';
 import { GLTFLoader, skeletonClone } from './loaders.js';
 import * as CR from './creator.js';
+import * as C7 from './char7.js';
 import { WORLDS, WORLD_LEN, CHARACTERS, OBSTACLE_META, TEXT, SIGN_TEXTS, SHOP_TEXTS } from './data.js';
 
 const PI = Math.PI;
@@ -230,8 +231,7 @@ function gear(def, head, ft, G_, hairC, K_) {
   const hairBack = () => { head.add(T(sph(0.248, 16, 10, 0, PI, PI * 0.12, PI * 0.55), hairC, 0, 0.0, 0.01, false)); };
   if (cover === 'cap') {
     hairBack();
-    head.add(T(sph(0.258, 16, 10, 0, PI * 2, 0, PI * 0.5), cc, 0, 0.045, 0));
-    head.add(T(box(0.3, 0.035, 0.17), cc, 0, 0.075, -0.27)); head.add(T(sph(0.03, 6, 5), shade(cc), 0, 0.3, 0, false));
+    head.add(C7.buildCover('cap', cc, 1));
     if (def.hair) for (let i = 0; i < 6; i++) {
       const a = (i / 6) * PI * 2, c = T(cone(0.04, 0.2, 5), '#1a1010', Math.cos(a) * 0.25, 0.05 + Math.sin(i * 2) * 0.03, Math.sin(a) * 0.2, false);
       c.rotation.z = -Math.cos(a) * 1.2; c.rotation.x = Math.sin(a) * 1.2; head.add(c);
@@ -244,15 +244,9 @@ function gear(def, head, ft, G_, hairC, K_) {
     for (let i = 0; i < 12; i++) { const a = i * 2.1, y = 0.08 + (i % 5) * 0.05; head.add(T(sph(0.025, 5, 4), ['#ffd23f', '#ff6f91', '#7ed957'][i % 3], Math.sin(a) * 0.272 * 0.95, 0.12 + (i % 4) * 0.045, -Math.cos(a) * 0.272 * 0.62 + 0.03, false)); }
     [-1, 1].forEach((sd) => { const gh = T(sph(0.06, 8, 6), '#e8e8e8', sd * 0.12, 0.13, -0.2, false); gh.scale.set(1.3, 0.6, 0.5); head.add(gh); });
   } else if (cover === 'tarha') {
-    const w = T(sph(0.277, 18, 14), cc, 0, 0.02, 0.055); w.scale.set(1, 1.04, 1); head.add(w);
-    const d = T(sph(0.3, 14, 10), cc, 0, -0.3, 0.07); d.scale.set(1.05, 0.9, 0.85); head.add(d);
-    const f = T(torus(0.19, 0.035, 6, 16, PI * 1.2), shade(cc, 0.9), 0, 0.02, -0.06, false); f.rotation.z = PI * 0.4; head.add(f);
-    head.add(T(sph(0.03, 6, 5), '#d9b34a', 0.12, -0.17, -0.19, false));
+    head.add(C7.buildCover('tarha', cc, 1));
   } else if (cover === 'turban') {
-    hairBack();
-    const t = T(torus(0.22, 0.075, 8, 18), cc, 0, 0.1, 0); t.rotation.x = PI / 2; head.add(t);
-    const t2 = T(torus(0.2, 0.06, 8, 18), shade(cc, 0.93), 0, 0.17, 0); t2.rotation.x = PI / 2; head.add(t2);
-    head.add(T(sph(0.2, 14, 8, 0, PI * 2, 0, PI * 0.5), cc, 0, 0.19, 0));
+    hairBack(); head.add(C7.buildCover('turban', cc, 1));
   } else if (cover === 'taqiya') {
     hairBack(); head.add(T(sph(0.24, 14, 8, 0, PI * 2, 0, PI * 0.4), cc, 0, 0.06, 0));
   } else if (def.bald) {
@@ -293,13 +287,8 @@ function gear(def, head, ft, G_, hairC, K_) {
   }
   if (def.hat) {
     const hy = (cover === 'tarha' || cover === 'granny' ? 0.33 : cover === 'turban' ? 0.38 : cover === 'cap' ? 0.3 : 0.26), H = def.hat, hg = new THREE.Group(); head.add(hg);
-    if (H === 'party') { add(hg, T(cone(0.13, 0.36, 10), '#e85d9a', 0, hy + 0.16, 0), T(sph(0.045, 6, 5), '#ffd23f', 0, hy + 0.36, 0, false)); const st = T(torus(0.09, 0.02, 5, 12), '#ffd23f', 0, hy + 0.1, 0, false); st.rotation.x = PI / 2; hg.add(st); }
-    else if (H === 'fez') { add(hg, T(cyl(0.12, 0.165, 0.21, 14), '#b3171a', 0, hy + 0.09, 0), T(cyl(0.125, 0.125, 0.02, 14), '#2a1a12', 0, hy + 0.2, 0, false), T(cyl(0.006, 0.006, 0.2, 5), '#1a1a1a', 0.1, hy + 0.12, 0.04, false), T(sph(0.03, 6, 5), '#1a1a1a', 0.1, hy + 0.01, 0.04, false)); }
-    else if (H === 'helmet') { add(hg, T(sph(0.275, 16, 10, 0, PI * 2, 0, PI * 0.5), '#f2c200', 0, hy - 0.2, 0), T(box(0.4, 0.03, 0.2), '#d9a800', 0, hy - 0.17, -0.25, false), T(box(0.05, 0.1, 0.3), '#e04a1a', 0, hy + 0.06, 0, false)); }
-    else if (H === 'cowboy') { add(hg, T(cyl(0.4, 0.4, 0.03, 18), '#8a5a2b', 0, hy - 0.03, 0), T(cyl(0.13, 0.17, 0.2, 14), '#9a6a35', 0, hy + 0.08, 0), T(cyl(0.175, 0.175, 0.04, 14), '#3a2410', 0, hy + 0.0, 0, false)); }
-    else if (H === 'crown') { add(hg, T(cyl(0.175, 0.17, 0.1, 10), '#ffc400', 0, hy + 0.0, 0)); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; hg.add(T(cone(0.04, 0.13, 5), '#ffd84a', Math.cos(a) * 0.165, hy + 0.1, Math.sin(a) * 0.165, false)); hg.add(T(sph(0.022, 5, 4), ['#e63946', '#2a9d8f', '#3b6fd6'][i % 3], Math.cos(a) * 0.165, hy + 0.17, Math.sin(a) * 0.165, false)); } }
-    else if (H === 'straw') { add(hg, T(cyl(0.42, 0.42, 0.02, 20), '#d8b45a', 0, hy - 0.05, 0), T(cyl(0.15, 0.2, 0.17, 16), '#e0bd62', 0, hy + 0.04, 0), T(cyl(0.205, 0.205, 0.03, 16), '#b3171a', 0, hy - 0.02, 0, false)); }
-    else if (H === 'shades') { add(hg, T(box(0.2, 0.075, 0.03), '#111', -0.085, 0.03, -0.245, false), T(box(0.2, 0.075, 0.03), '#111', 0.085, 0.03, -0.245, false), T(box(0.5, 0.02, 0.03), '#111', 0, 0.045, -0.235, false)); }
+    if (H !== 'shades') { const hh = C7.buildHat(H, 1); hh.position.y = cover === 'turban' ? 0.12 : (cover === 'tarha' || cover === 'granny' ? 0.05 : (cover === 'cap' ? 0.05 : 0)); head.add(hh); }
+    if (H === 'shades') { add(hg, T(box(0.2, 0.075, 0.03), '#111', -0.085, 0.03, -0.245, false), T(box(0.2, 0.075, 0.03), '#111', 0.085, 0.03, -0.245, false), T(box(0.5, 0.02, 0.03), '#111', 0, 0.045, -0.235, false)); }
   }
 }
 
@@ -442,7 +431,7 @@ function kCar(name, tint, len) {
   const g = new THREE.Group(); g.add(o); return { g, w: c.w * sc, h: c.h * sc, d: len };
 }
 const KW = 0.54; // world scale of Kenney bones
-const CH = { THREE, T, box, cyl, sph, cone, torus, cap, shade, PI, mat: (c, ds) => toonMat(c, ds ? { side: THREE.DoubleSide } : undefined) };
+const CH = { outline: () => OUTLINE, low: () => !OUTLINE, faceTexCache, THREE, T, box, cyl, sph, cone, torus, cap, shade, PI, mat: (c, ds) => toonMat(c, ds ? { side: THREE.DoubleSide } : undefined) };
 function buildK(def) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const G_ = !!def.granny, obj = skeletonClone(K.gltf.scene);
@@ -485,7 +474,12 @@ function buildK(def) {
   root.userData.rig = rig;
   return rig;
 }
-function buildCharacter(def) { if (def.animal) return CR.buildAnimal(def, CH); return K.ready ? buildK(def) : buildCharacterProc(def); }
+function buildCharacter(def) {
+  if (def.animal) return CR.buildAnimal(def, CH);
+  if (def.look) { try { return C7.buildV7(def, CH); } catch (e) { console.error('v7 build failed, using old body', e); } }
+  return K.ready ? buildK(def) : buildCharacterProc(def);
+}
+function killRig(r) { try { if (r && r.dispose) r.dispose(); else if (r && r.root) C7.disposeTree(r.root); } catch (e) { /* ignore */ } }
 function animateK(rig, fac, mode, style, dt) {
   const w = rig.w, tgt = { run: 0, jump: 0, idle: 0 };
   tgt[mode === 'run' ? 'run' : mode === 'jump' ? 'jump' : mode === 'slide' ? 'jump' : 'idle'] = 1;
@@ -511,6 +505,7 @@ function animateK(rig, fac, mode, style, dt) {
 }
 
 function animateChar(rig, fac, mode, style, dt) {
+  if (rig.k7) return C7.animateV7(rig, fac, mode, style, dt);
   if (rig.animal) return CR.animateAnimal(rig, fac, mode, style, dt);
   if (rig.k) return animateK(rig, fac, mode, style, dt);
   const { legs, arms, body, shins, fore, head } = rig;
@@ -1173,7 +1168,7 @@ export async function startGame(root, opts = {}) {
   blob.rotation.x = -PI / 2; blob.position.y = 0.03; blob.visible = !SHADOW_ON; scene.add(blob);
   function setCharacter(id) {
     S.charId = id; store.set('char', id);
-    if (rig) playerHolder.remove(rig.root);
+    if (rig) { playerHolder.remove(rig.root); killRig(rig); }
     rig = buildCharacter(charDef()); playerHolder.add(rig.root);
   }
 
@@ -1327,7 +1322,7 @@ export async function startGame(root, opts = {}) {
         renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf); renderer.setRenderTarget(null);
         const id = cx.createImageData(size, size);
         for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const si = ((size - 1 - y) * size + x) * 4, di = (y * size + x) * 4; id.data[di] = buf[si]; id.data[di + 1] = buf[si + 1]; id.data[di + 2] = buf[si + 2]; id.data[di + 3] = buf[si + 3]; }
-        cx.putImageData(id, 0, 0); portraits[c.id] = cv.toDataURL('image/png'); ps.remove(r.root);
+        cx.putImageData(id, 0, 0); portraits[c.id] = cv.toDataURL('image/png'); ps.remove(r.root); killRig(r);
         if (onlyId && onlyId === '__draft') draftPortrait = portraits[c.id];
       });
       renderer.setClearColor(prev, prevA); rt.dispose();
@@ -1499,7 +1494,7 @@ export async function startGame(root, opts = {}) {
       c.g.position.set(c.x, c.y + Math.sin(S.t * 5 + c.d) * 0.06, S.dist - c.d); c.g.rotation.y = S.t * 4 + c.d;
       const dx = c.x - S.x, dy = c.y - (S.y + 0.9), dz = S.dist - c.d;
       if (S.mode === 'playing' && dx * dx + dy * dy * 0.5 + dz * dz < (magnet ? 1.4 : 1.1)) {
-        const cv = (S.mult > 0 ? 2 : 1) * (S.rush > 0 ? 2 : 1); S.runCoins += cv; S.streak++; bumpCombo(1); S.bonus += Math.floor(S.combo / 3); audio.play('coin'); emit(c.x, c.y, dz, '#ffe14d', 7, 2.2, 4, 0.35, 0.5, 8);
+        const cv = (S.mult > 0 ? 2 : 1) * (S.rush > 0 ? 2 : 1); S.runCoins += cv; S.streak++; bumpCombo(1); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.9; } S.bonus += Math.floor(S.combo / 3); audio.play('coin'); emit(c.x, c.y, dz, '#ffe14d', 7, 2.2, 4, 0.35, 0.5, 8);
         drop(c.g); coinsE.splice(i, 1); coinV.textContent = AD(S.runCoins);
         if (S.streak % 12 === 0) say('coin'); continue;
       }
@@ -1519,6 +1514,13 @@ export async function startGame(root, opts = {}) {
     // character
     const mode = S.mode === 'over' || S.hitT > 0.0001 && S.mode === 'over' ? 'hit' : (S.y > 0.05 ? 'jump' : (S.slide > 0 ? 'slide' : 'run'));
     const cd = charDef();
+    if (rig.k7) {
+      rig.faceDefault = S.mode === 'menu' ? 'happy' : null;
+      if (S.mode === 'playing') {
+        const near = obstacles.some((o) => { const z = S.dist - o.d; return z < 0.5 && z > -6.5 && o.meta.kind !== 'jump' && o.boxes.some((b) => Math.abs(S.x - (o.x + b.dx)) < 0.32 + b.w / 2 + 0.2); });
+        if (near && !(rig.hintT > 0 && rig.hint === 'happy')) { rig.hint = 'scared'; rig.hintT = 0.25; }
+      }
+    }
     animateChar(rig, S.mode === 'menu' ? 1 : 0.6 + S.speed / 30 * 0.6, mode, cd.style, Math.min(dt || 0.016, 0.1));
     playerHolder.position.set(S.mode === 'menu' ? 0 : S.x, S.y, 0);
     playerHolder.rotation.z = (LANES[S.lane] - S.x) * -0.05;
@@ -1631,7 +1633,7 @@ export async function startGame(root, opts = {}) {
     pv = { sc, cam, rt: new THREE.WebGLRenderTarget(200, 240, { samples: 4 }), buf: new Uint8Array(200 * 240 * 4), img: pvc.getContext('2d').createImageData(200, 240), rig: null, ang: 0.5 };
   }
   function pvRebuild() {
-    if (!D) return; pvInit(); if (pv.rig) pv.sc.remove(pv.rig.root);
+    if (!D) return; pvInit(); if (pv.rig) { pv.sc.remove(pv.rig.root); killRig(pv.rig); }
     try { pv.rig = buildCharacter(draftDefOf()); pv.sc.add(pv.rig.root); animateChar(pv.rig, 0.6, 'run', pv.rig.def.style, 0.016); } catch (e) { console.error(e); }
   }
   function pvDraw() {
@@ -1645,7 +1647,7 @@ export async function startGame(root, opts = {}) {
     pvc.getContext('2d').putImageData(pv.img, 0, 0);
   }
   const pvStart = () => { clearInterval(pvTimer); pvTimer = setInterval(pvDraw, 90); };
-  const pvStop = () => { clearInterval(pvTimer); pvTimer = 0; if (pv && pv.rig) { pv.sc.remove(pv.rig.root); pv.rig = null; } };
+  const pvStop = () => { clearInterval(pvTimer); pvTimer = 0; if (pv && pv.rig) { pv.sc.remove(pv.rig.root); killRig(pv.rig); pv.rig = null; } };
   function refreshPreview() { clearTimeout(pvT); pvT = setTimeout(pvRebuild, 40); }
   const closeEditor = () => { show(editor, false); pvStop(); delete faceTexCache.__draft; };
   // option rows -----------------------------------------------------------
@@ -1697,10 +1699,12 @@ export async function startGame(root, opts = {}) {
         const bl = { girl_dress: 'لون الحزام', girl_skirt: 'لون الجيبة', abaya: 'لون العباية', galabeya: 'لون السروال', farmer: 'لون السروال', mech: null }[L.outfit] || 'لون البنطلون';
         rowsBox.append(swRow(L.outfit === 'abaya' ? 'لون الجلابية' : (L.outfit === 'mech' ? 'لون الأفرول' : (L.outfit === 'galabeya' || L.outfit === 'farmer' ? 'لون الجلابية' : 'لون الجزء الفوقاني')), CR.COLORS_TOP, L, 'top'));
         if (bl) rowsBox.append(swRow(bl, CR.COLORS_BOTTOM, L, 'bottom'));
-        rowsBox.append(swRow('لون الحذاء', CR.COLORS_SHOE, L, 'shoe'));
+        rowsBox.append(chipRow('قماش الجزء الفوقاني', CR.FABRICS, L, 'fabric'));
+        if (['youth', 'suit', 'sport', 'girl_skirt'].includes(L.outfit)) rowsBox.append(chipRow(L.outfit === 'girl_skirt' ? 'قماش الجيبة' : 'قماش البنطلون', CR.PFABRICS, L, 'pfab'));
+        rowsBox.append(chipRow('نوع الحذاء', CR.SHOES, L, 'shoeType'), swRow('لون الحذاء', CR.COLORS_SHOE, L, 'shoe'));
       } else if (tab === 'acc') {
         if (!girl) { rowsBox.append(chipRow('الشنب', CR.MUSTACHES, L, 'mustache')); const r = el('div', 'sk-chips'); r.append(toggleRow('دقن', L, 'beard'), toggleRow('سكسوكة', L, 'goatee')); rowsBox.append(r); }
-        const r2 = el('div', 'sk-chips'); r2.append(toggleRow('نضارة', L, 'glasses'), toggleRow('سلسلة دهب', L, 'chain')); rowsBox.append(r2, swRow('لون العينين', CR.COLORS_EYE, L, 'eye'));
+        const r2 = el('div', 'sk-chips'); r2.append(toggleRow('سلسلة دهب', L, 'chain')); rowsBox.append(chipRow('النضارة', CR.GLASSES, L, 'glasses'), r2, swRow('لون العينين', CR.COLORS_EYE, L, 'eye'));
       } else if (tab === 'talk') rowsBox.append(talkRows());
       else {
         rowsBox.append(chipRow('الغطا', COVERS, D, 'cover'));
@@ -2016,7 +2020,7 @@ export async function startGame(root, opts = {}) {
     const r = buildCharacter(def); pv.sc.add(r.root); r.root.rotation.y = ang || 0; animateChar(r, 0.5, mode || 'run', def.style, 0.016); animateChar(r, 0.5, mode || 'run', def.style, 0.016);
     const prev = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
     renderer.setRenderTarget(pv.rt); renderer.setClearColor(0x6a8fc0, 1); renderer.clear(); renderer.render(pv.sc, pv.cam);
-    renderer.readRenderTargetPixels(pv.rt, 0, 0, 200, 240, pv.buf); renderer.setRenderTarget(null); renderer.setClearColor(prev, prevA); pv.sc.remove(r.root);
+    renderer.readRenderTargetPixels(pv.rt, 0, 0, 200, 240, pv.buf); renderer.setRenderTarget(null); renderer.setClearColor(prev, prevA); pv.sc.remove(r.root); killRig(r);
     const cv = document.createElement('canvas'); cv.width = 200; cv.height = 240; const cx = cv.getContext('2d'), im = cx.createImageData(200, 240);
     for (let y = 0; y < 240; y++) for (let i = 0; i < 800; i++) im.data[y * 800 + i] = pv.buf[(239 - y) * 800 + i];
     cx.putImageData(im, 0, 0); return cv.toDataURL('image/png');

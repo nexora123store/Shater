@@ -15,6 +15,10 @@ export const OUTFITS = [
   ['youth', 'شبابي', 'bg'], ['girl_dress', 'فستان', 'g'], ['girl_skirt', 'بلوزة وجيبة', 'g'], ['galabeya', 'جلابية رجالي', 'b'],
   ['abaya', 'جلابية وعباية', 'g'], ['suit', 'بدلة', 'b'], ['sport', 'رياضي', 'bg'], ['mech', 'أفرول ميكانيكي', 'b'], ['farmer', 'فلاح', 'b'],
 ];
+export const FABRICS = [['cloth', 'قماش'], ['linen', 'كتان'], ['checks', 'كاروهات'], ['stripes', 'مخطط'], ['denim', 'جينز']];
+export const PFABRICS = [['cloth', 'قماش'], ['jeans', 'جينز'], ['linen', 'كتان'], ['checks', 'كاروهات']];
+export const SHOES = [['sneaker', 'كوتشي'], ['boot', 'بوت'], ['slipper', 'شبشب'], ['sandal', 'صندل']];
+export const GLASSES = [[0, 'بدون'], [1, 'دايرة'], [2, 'مربعة'], [3, 'شمس']];
 export const MUSTACHES = [[0, 'بدون'], [1, 'عريض'], [2, 'مبروم'], [3, 'رفيع']];
 export const COLORS_TOP = ['#f4c20d', '#2f9e8f', '#e85d9a', '#2f6fb3', '#c0392b', '#6a2c70', '#e9e3d3', '#3b3b46', '#7ed957', '#e87a1e'];
 export const COLORS_BOTTOM = ['#2c4a8a', '#3b3b46', '#1a1a1a', '#6b4423', '#c7c7c7', '#7a4bd1', '#a8461f', '#e9e3d3'];
@@ -28,8 +32,9 @@ const pickOf = (list, v, d) => (list.some((x) => x[0] === v) ? v : d);
 const colorOr = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
 
 export function defaultLook() {
-  return { gender: 'b', height: 'normal', build: 'normal', hair: 'short', outfit: 'youth', top: '#2f9e8f', bottom: '#2c4a8a', shoe: '#e8e8e8', mustache: 0, beard: 0, goatee: 0, glasses: 0, chain: 0, eye: '#2a1608' };
+  return { gender: 'b', height: 'normal', build: 'normal', hair: 'short', outfit: 'youth', top: '#2f9e8f', bottom: '#2c4a8a', shoe: '#e8e8e8', mustache: 0, beard: 0, goatee: 0, glasses: 0, chain: 0, eye: '#2a1608', fabric: 'cloth', pfab: 'jeans', shoeType: 'sneaker' };
 }
+const fabDefault = (o) => (o === 'galabeya' || o === 'farmer' ? ['linen', 'cloth'] : o === 'youth' ? ['cloth', 'jeans'] : ['cloth', 'cloth']);
 export function sanitizeLook(l) {
   const d = defaultLook(); l = l && typeof l === 'object' ? l : {};
   const gender = pickOf(GENDERS, l.gender, d.gender);
@@ -38,7 +43,8 @@ export function sanitizeLook(l) {
   return {
     gender, height: pickOf(HEIGHTS, l.height, d.height), build: pickOf(BUILDS, l.build, d.build), hair: pickOf(HAIRSTYLES, l.hair, d.hair), outfit,
     top: colorOr(l.top, d.top), bottom: colorOr(l.bottom, d.bottom), shoe: colorOr(l.shoe, d.shoe),
-    mustache: [0, 1, 2, 3].includes(+l.mustache) ? +l.mustache : 0, beard: l.beard ? 1 : 0, goatee: l.goatee ? 1 : 0, glasses: l.glasses ? 1 : 0, chain: l.chain ? 1 : 0, eye: colorOr(l.eye, d.eye),
+    mustache: [0, 1, 2, 3].includes(+l.mustache) ? +l.mustache : 0, beard: l.beard ? 1 : 0, goatee: l.goatee ? 1 : 0, glasses: l.glasses === true ? 1 : ([1, 2, 3].includes(+l.glasses) ? +l.glasses : 0), chain: l.chain ? 1 : 0, eye: colorOr(l.eye, d.eye),
+    fabric: pickOf(FABRICS, l.fabric, fabDefault(outfit)[0]), pfab: pickOf(PFABRICS, l.pfab, fabDefault(outfit)[1]), shoeType: pickOf(SHOES, l.shoeType, 'sneaker'),
   };
 }
 export const cleanPhrases = (arr) => (Array.isArray(arr) ? arr : []).map((s) => String(s == null ? '' : s).trim().slice(0, 40)).filter(Boolean).slice(0, MAX_PHRASES);
@@ -51,7 +57,7 @@ export function randomLook() {
     gender, height: pk(['short', 'normal', 'tall']), build: pk(['thin', 'normal', 'fat', 'belly', 'muscle']), hair: pk(['short', 'long', 'afro', 'bald', 'ponytail', 'braid']),
     outfit: pk(outs), top: pk(COLORS_TOP), bottom: pk(COLORS_BOTTOM), shoe: pk(COLORS_SHOE), eye: pk(COLORS_EYE),
     mustache: gender === 'b' && Math.random() < 0.4 ? pk([1, 2, 3]) : 0, beard: gender === 'b' && Math.random() < 0.2 ? 1 : 0, goatee: gender === 'b' && Math.random() < 0.2 ? 1 : 0,
-    glasses: Math.random() < 0.3 ? 1 : 0, chain: Math.random() < 0.3 ? 1 : 0,
+    glasses: Math.random() < 0.3 ? pk([1, 2, 3]) : 0, shoeType: pk(['sneaker', 'boot', 'slipper', 'sandal']), fabric: pk(['cloth', 'linen', 'checks', 'stripes', 'denim']), pfab: pk(['cloth', 'jeans', 'linen']), chain: Math.random() < 0.3 ? 1 : 0,
   });
 }
 
