@@ -18,7 +18,7 @@ const SPK_OFF = SVG('<path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9l6 6M22 9l-6
 const LOCK = '<svg viewBox="0 0 24 24" width="30" height="30"><rect x="5" y="11" width="14" height="10" rx="2" fill="#ffd23f" stroke="#1b1030" stroke-width="1.5"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="#ffd23f" stroke-width="2.5"/></svg>';
 const SHOE = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 15l1-8 5 2 3 3h7a4 4 0 014 4v2H2z" fill="#e63946" stroke="#fff" stroke-width="1.2"/></svg>';
 const LANES = [-2.1, 0, 2.1];
-const SEG = 24, NSEG = 6;
+const SEG = 24, NSEG = 5;
 const GEAR = SVG('<path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.4 5.2l1.6 1.2-2 3.4-1.9-.7a7.600 7.600 0 01-1.600 1l-.3 2h-4l-.3-2a7.600 7.600 0 01-1.600-1l-1.900.7-2-3.400 1.600-1.200a7.800 7.800 0 010-2l-1.600-1.200 2-3.400 1.900.7a7.600 7.600 0 011.600-1l.3-2h4l.3 2a7.600 7.600 0 011.600 1l1.900-.7 2 3.400-1.600 1.200a7.800 7.800 0 010 2z"/>');
 const POW = {
   boots: { base: 6, icon: '👟', name: 'جزمة سحرية' }, magnet: { base: 7, icon: '🧲', name: 'مغناطيس' }, mult: { base: 8, icon: '✖️٢', name: 'لحاليح ×٢' },
@@ -43,6 +43,14 @@ const SCENE_LINES = [
   'لقطة كوميدية: البائع بيبص للبطل ويهز راسه بإعجاب',
   'مشهد أكشن: القفزة دي هتتكرر في التتر النهائي',
   'لقطة نهائية: البطل ماشي وسط الشمس والموسيقى عالية',
+  'لقطة مقربة: عين البطل فيها إصرار مش طبيعي',
+  'مشهد مطاردة: الكاميرا بترجع ورا.. الجار لسه واقف يتفرج',
+  'لقطة سريعة: البطل عدى من جنب البائع من غير ما يبص',
+  'مشهد تاريخي: الحتة دي هتتحط في الفيديو كليب',
+  'لقطة جانبية: قطة بتواكف البطل وتطلع فوق السور',
+  'مشهد مؤثر: طفل صغير بيصقف للبطل من البلكونة',
+  'لقطة رياضية: إعادة بطيئة للقفزة من ٣ زوايا',
+  'مشهد ختامي: الشارع كله بيقول بصوت واحد: ياااااه',
 ];
 const HATS = [{ id: 'party', name: 'قبعة حفلة', cost: 100 }, { id: 'shades', name: 'نضارة شمس', cost: 120 }, { id: 'fez', name: 'طربوش', cost: 150 }, { id: 'helmet', name: 'خوذة', cost: 200 }, { id: 'cowboy', name: 'كاوبوي', cost: 250 }, { id: 'crown', name: 'تاج', cost: 500 }];
 const AD = (n) => String(Math.floor(n)).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -743,6 +751,11 @@ const OBSTACLE_BUILD = {
       { n: 'الأسطى', robe: '#4a5568', hat: 'none', hair: '#2a2a2e', line: 'هات الجبت يا وحش!' },
       { n: 'المعلم', robe: '#6a4a2a', hat: 'taq', hair: null, line: 'بالهنا والشفا!' },
       { n: 'ست البيت', robe: '#a03a5a', hat: 'tarha', hair: null, line: 'انت جريت تاني يا شقي!' },
+      { n: 'الدكتور', robe: '#3a4a6a', hat: 'none', hair: '#4a4a52', line: 'ياااه! ده أنا شفت الحركة دي في كتاب!' },
+      { n: 'العمدة', robe: '#5a4a2a', hat: 'taq', hair: null, line: 'يا ابني انت مش من البلد دي!' },
+      { n: 'البلطجي الطيب', robe: '#2a2a32', hat: 'none', hair: '#1a1a1e', line: 'معلش يا بطل.. عدّي انت بس!' },
+      { n: 'الطفل الشقي', robe: '#e84a5f', hat: 'none', hair: '#3a2418', line: 'هوهوهووو انت هتوقع!' },
+      { n: 'العم صابر', robe: '#6a7a5a', hat: 'taq', hair: null, line: 'ربنا يخليك يا ابني.. جري العاد!' },
     ];
     const ch = pick(chars), g = new THREE.Group();
     add(g, T(box(1.3, 2.6, 0.24), pick(['#c8a878', '#a88a68', '#9a8a7a']), 0, 1.3, 0), T(box(0.95, 2.2, 0.3), '#1a1208', 0, 1.1, 0.02, false));
@@ -857,11 +870,11 @@ export async function startGame(root, opts = {}) {
   // ---------- quality ----------
   const QS = {
     high: { pr: 1.5, shadow: 1024, outline: true, detail: 1, grade: true },
-    med: { pr: 1.25, shadow: 512, outline: true, detail: 0.6, grade: true },
-    low: { pr: 1, shadow: 0, outline: false, detail: 0.2, grade: false },
+    med: { pr: 1.0, shadow: 0, outline: true, detail: 0.6, grade: true },
+    low: { pr: 0.85, shadow: 0, outline: false, detail: 0.2, grade: false },
   };
   const mobileUA = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
-  const autoQ = !mobileUA ? 'high' : ((navigator.deviceMemory || 4) >= 6 && (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : 'med');
+  const autoQ = !mobileUA ? 'high' : ((navigator.deviceMemory || 4) >= 8 && (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : (navigator.deviceMemory || 4) >= 3 ? 'med' : 'low');
   let qName = store.get('quality', autoQ); if (!QS[qName]) qName = autoQ;
   let QC = QS[qName];
   dir.shadow.camera.left = -15; dir.shadow.camera.right = 15; dir.shadow.camera.top = 24; dir.shadow.camera.bottom = -24; dir.shadow.camera.near = 1; dir.shadow.camera.far = 70;
@@ -1221,6 +1234,7 @@ export async function startGame(root, opts = {}) {
   for (let i = 0; i < 90; i++) { const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true })); m.visible = false; scene.add(m); parts.push({ m, life: 0, max: 1, v: new THREE.Vector3(), g: 0, s0: 1 }); }
   let pIdx = 0;
   function emit(x, y, z, color, n, spread, up, size, life, grav = 9, vz = 0) {
+    n = Math.max(1, Math.round(n * (0.35 + QC.detail * 0.65)));
     for (let i = 0; i < n; i++) {
       const p = parts[pIdx++ % parts.length];
       p.m.visible = true; p.m.position.set(x + rnd(-0.1, 0.1), y, z + rnd(-0.1, 0.1)); p.m.material.color.set(color); p.m.material.opacity = 1;
@@ -2411,13 +2425,13 @@ export async function startGame(root, opts = {}) {
   let slowAcc = 1 / 40, slowT = 0;
   // auto quality: first lower the render resolution, then the quality level, when the frame rate stays low
   function degrade() {
-    if (dynRes > 0.65) { dynRes = Math.max(0.6, dynRes - 0.15); applyRes(true); showToast('نزّلت دقة الصورة شوية عشان اللعبة تمشي أسلس'); }
+    if (dynRes > 0.55) { dynRes = Math.max(0.5, dynRes - 0.15); applyRes(true); showToast('نزّلت دقة الصورة شوية عشان اللعبة تمشي أسلس'); }
     else if (qName !== 'low') { const nq = qName === 'high' ? 'med' : 'low'; dynRes = 1; applyQuality(nq, true); showToast('نزّلت الجودة عشان اللعبة تمشي أسلس'); }
   }
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
     if (glLost) { requestAnimationFrame(frame); return; }
-    if (S.mode === 'playing' && raw < 0.5) { slowAcc = slowAcc * 0.97 + raw * 0.03; slowT += raw; if (slowT > 2.5 && slowAcc > 1 / 30) { slowT = -4; slowAcc = 1 / 40; degrade(); } }
+    if (S.mode === 'playing' && raw < 0.5) { slowAcc = slowAcc * 0.97 + raw * 0.03; slowT += raw; if (slowT > 1.8 && slowAcc > 1 / 28) { slowT = -4; slowAcc = 1 / 40; degrade(); } }
     step(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

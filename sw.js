@@ -1,14 +1,19 @@
 // Offline cache. Bump VERSION whenever you change any game file.
-const VERSION = 'sk-v8c';
-const FILES = [
+const VERSION = 'sk-v8e';
+const CORE = [
   './', './index.html', './style.css', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png',
-  './card-atata.jpg', './card-lembi.jpg', './card-hdabour.jpg', './face-atata.jpg', './face-lembi.jpg', './face-hdabour.jpg',
+  './icon-192.png', './icon-512.png', './maskable-512.png',
   './game.js', './creator.js', './char7.js','./worlds.js', './data.js', './audio.js', './three.js', './geomutils.js', './loaders.js',
   './font.js', './tex.js', './assets.js', './assets2.js',
 ];
+const OPTIONAL = ['./apple-touch-icon.png', './card-atata.jpg', './card-lembi.jpg', './card-hdabour.jpg', './face-atata.jpg', './face-lembi.jpg', './face-hdabour.jpg'];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    await c.addAll(CORE);
+    await Promise.allSettled(OPTIONAL.map((f) => c.add(f)));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
