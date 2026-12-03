@@ -9,6 +9,7 @@ import { GLTFLoader, skeletonClone } from './loaders.js';
 import * as CR from './creator.js';
 import * as C7 from './char7.js';
 import { WORLDS, WORLD_LEN, CHARACTERS, OBSTACLE_META, TEXT, SIGN_TEXTS, SHOP_TEXTS } from './data.js';
+import { worldExtras } from './worlds.js';
 
 const PI = Math.PI;
 const SVG = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="#fff">${d}</svg>`;
@@ -432,6 +433,7 @@ function kCar(name, tint, len) {
 }
 const KW = 0.54; // world scale of Kenney bones
 const CH = { outline: () => OUTLINE, low: () => !OUTLINE, faceTexCache, THREE, T, box, cyl, sph, cone, torus, cap, shade, PI, mat: (c, ds) => toonMat(c, ds ? { side: THREE.DoubleSide } : undefined) };
+  const H8 = { THREE, T, box, cyl, sph, cone, torus, add, rnd, pick, PI, labelPlane, detail: () => QC.detail };
 function buildK(def) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const G_ = !!def.granny, obj = skeletonClone(K.gltf.scene);
@@ -617,6 +619,29 @@ const OBSTACLE_BUILD = {
     const a = labelPlane(t, '#1c4f8a', '#ffffff', 2.6, 0.78); a.position.set(0, 1.55, 0.09); g.add(a);
     const b = labelPlane(t, '#1c4f8a', '#ffffff', 2.6, 0.78); b.position.set(0, 1.55, -0.09); b.rotation.y = PI; g.add(b);
     return { g, boxes: [{ dx: 0, dz: 0, w: 2.7, d: 0.5, h: 0.9, b: 1.1 }] };
+  },
+  crates() {
+    const g = new THREE.Group(), cols = ['#9a6a3a', '#8a5a2a', '#7a4e24'];
+    [[-0.5, 0.3, 0], [0.45, 0.3, 0.1], [0, 0.3, -0.6], [-0.1, 0.9, -0.1], [0.6, 0.9, -0.4], [0.2, 1.5, -0.2]].forEach(([x, y, z], i) => g.add(T(box(0.85, 0.55, 0.8), cols[i % 3], x, y, z)));
+    for (let i = 0; i < 5; i++) g.add(T(sph(0.11, 6, 5), pick(['#e8532b', '#f7b32b', '#7bd34a']), 0.2 + rnd(-0.3, 0.3), 1.85, -0.2 + rnd(-0.3, 0.3), false));
+    return { g, boxes: [{ dx: 0, dz: 0, w: 1.7, d: 1.7, h: 1.55, b: 0 }] };
+  },
+  gate() {
+    const g = new THREE.Group();
+    [-1.3, 1.3].forEach((x) => g.add(T(box(0.2, 2.1, 0.5), '#8a8e96', x, 1.05, 0)));
+    add(g, T(box(2.9, 0.9, 0.3), '#b8bcc4', 0, 1.6, 0), T(box(2.7, 0.5, 0.06), '#2a9d8f', 0, 1.6, 0.16, false, { emissive: '#143a34' }));
+    const t = labelPlane('التذاكر', '#2a9d8f', '#ffffff', 2.4, 0.42); t.position.set(0, 1.6, 0.2); g.add(t);
+    const t2 = labelPlane('التذاكر', '#2a9d8f', '#ffffff', 2.4, 0.42); t2.position.set(0, 1.6, -0.2); t2.rotation.y = PI; g.add(t2);
+    return { g, boxes: [{ dx: 0, dz: 0, w: 2.9, d: 0.6, h: 0.95, b: 1.15 }] };
+  },
+  pipes() {
+    const g = new THREE.Group();
+    [-1.25, 1.25].forEach((x) => g.add(T(box(0.22, 1.9, 0.22), '#5a6268', x, 0.95, 0)));
+    const p1 = T(cyl(0.22, 0.22, 2.7, 10), '#c84a2a', 0, 1.45, 0); p1.rotation.z = PI / 2; g.add(p1);
+    const p2 = T(cyl(0.16, 0.16, 2.7, 10), '#e8a33d', 0, 1.8, 0); p2.rotation.z = PI / 2; g.add(p2);
+    [-0.6, 0.6].forEach((x) => g.add(T(cyl(0.26, 0.26, 0.14, 10), '#8a4a2a', x, 1.45, 0, false)));
+    g.children.slice(-2).forEach((m) => { m.rotation.z = PI / 2; });
+    return { g, boxes: [{ dx: 0, dz: 0, w: 2.7, d: 0.6, h: 0.9, b: 1.1 }] };
   },
   mother() {
     const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
@@ -840,8 +865,12 @@ export async function startGame(root, opts = {}) {
   })();
   const WOFF = SEASON ? Math.max(0, WORLDS.findIndex((w) => w.ramadan)) : 0;
   if (SEASON === 'eid') { const rw = WORLDS[WOFF]; rw.name = 'عيد سعيد'; rw.sub = 'زينة وبهجة وكحك'; }
-  const worldAt = (d) => (Math.floor(Math.max(0, d) / WORLD_LEN) + WOFF) % WORLDS.length;
-  if (WOFF) snapEnv(worldAt(55));
+  const worldAt = (d) => {
+    const sel = +(store.get('worldSel', '-1'));
+    if (sel >= 0 && sel < WORLDS.length) return sel;
+    return (Math.floor(Math.max(0, d) / WORLD_LEN) + WOFF) % WORLDS.length;
+  };
+  snapEnv(worldAt(55));
 
   function lampPost(side, z) {
     const g = new THREE.Group(); g.position.set(side * 3.75, 0, z);
@@ -916,7 +945,7 @@ export async function startGame(root, opts = {}) {
   }
   function bunting(g, W) {
     const z0 = rnd(-9, 9), lit = W.lit;
-    if (W.ramadan) {
+    if (W.ramadan || W.fanous) {
       for (let k = 0; k < 3; k++) {
         const zz = -SEG / 2 + 3 + k * (SEG / 3) + rnd(-1, 1);
         g.add(T(box(13.4, 0.04, 0.04), '#2a2a2a', 0, 6.7 - k * 0.15, zz, false));
@@ -947,7 +976,9 @@ export async function startGame(root, opts = {}) {
     });
     [-1.05, 1.05].forEach((x) => { for (let i = 0; i < 3; i++) g.add(T(box(0.14, 0.02, 2.6), W.line, x, 0.01, -8 + i * 8, false)); });
     [-1, 1].forEach((s) => {
-      for (let k = 0; k < 2; k++) {
+      const land = !W.noBuildings && W.openSide !== s;
+      if (land) for (let k = 0; k < 2; k++) {
+        if (W.sparse && Math.random() < W.sparse) continue;
         const d = 11, w = rnd(6, 8.5), fl = Math.round(rnd(W.floors[0], W.floors[1])), h = fl * 1.55 + 1.6;
         const col = pick(W.buildings), cols = Math.max(2, Math.round(d / 2.4));
         const z = -SEG / 2 + d / 2 + k * (d + 1);
@@ -971,7 +1002,7 @@ export async function startGame(root, opts = {}) {
         else if (Math.random() < 0.4) g.add(T(box(1.2, 0.9, 1.2), '#8a8f99', s * (7.6 + w * 0.3), hh + 0.45, z, false));
       }
       // far skyline row
-      for (let k = 0; k < 2; k++) {
+      if (land) for (let k = 0; k < 2; k++) {
         const h = rnd(14, 30), w = rnd(7, 12);
         if (K.bReady && QC.detail >= 0.5) {
           const B = K.bGeo[pick(['skyscraper-a', 'skyscraper-b'])], bm = new THREE.Mesh(B.geo, kBMat(pick(W.buildings))); bm.scale.set(w / B.w, h / B.h, 9 / B.d); bm.position.set(s * rnd(19, 30), 0, -SEG / 2 + 6 + k * 12); g.add(bm);
@@ -979,11 +1010,12 @@ export async function startGame(root, opts = {}) {
         const m = T(box(w, h, 10), pick(W.buildings), s * rnd(19, 30), h / 2, -SEG / 2 + 6 + k * 12, false); m.material = facadeMat(W, pick(W.buildings), Math.round(h / 1.6), 4); g.add(m);
         }
       }
-      if (Math.random() < W.tower) g.add(tower(s * 34, rnd(-8, 8)));
-      g.add(lampPost(s, -6)); g.add(lampPost(s, 6));
-      if (Math.random() < W.palm * 2) g.add(palm(s * 5.6, rnd(-9, 9)));
+      if (land && Math.random() < W.tower) g.add(tower(s * 34, rnd(-8, 8)));
+      if (!W.interior) { g.add(lampPost(s, -6)); g.add(lampPost(s, 6)); }
+      if (!W.interior && Math.random() < W.palm * 2) g.add(palm(s * 5.6, rnd(-9, 9)));
     });
-    if (QC.detail > 0.4 && Math.random() < 0.7) bunting(g, W);
+    if (W.extras) worldExtras(H8, g, W, SEG);
+    if (!W.interior && QC.detail > 0.4 && Math.random() < 0.7) bunting(g, W);
     bake(seg);
   }
 
@@ -1206,9 +1238,12 @@ export async function startGame(root, opts = {}) {
     [obstacles, coinsE, boots].forEach((arr) => { arr.forEach((o) => drop(o.g)); arr.length = 0; });
   }
   function pickObstacle() {
-    const avail = Object.entries(OBSTACLE_META).filter(([, m]) => S.dist >= m.minD);
-    const total = avail.reduce((s, [, m]) => s + m.weight, 0); let r = Math.random() * total;
-    for (const [k, m] of avail) { r -= m.weight; if (r <= 0) return k; }
+    const Wo = WORLDS[S.world] && WORLDS[S.world].obsW;
+    const avail = Object.entries(OBSTACLE_META).filter(([, m]) => S.dist >= m.minD)
+      .map(([k, m]) => [k, Wo && Wo[k] !== undefined ? Wo[k] : m.weight]).filter(([, w]) => w > 0);
+    if (!avail.length) return 'barrier';
+    const total = avail.reduce((s, [, w]) => s + w, 0); let r = Math.random() * total;
+    for (const [k, w] of avail) { r -= w; if (r <= 0) return k; }
     return avail[0][0];
   }
   function spawnObstacle(type, lane, d) {
@@ -1338,7 +1373,7 @@ export async function startGame(root, opts = {}) {
     if (perk === 'start') S.boots = 5;
     if (perk === 'startmag') S.mag = 8;
     if (perk === 'startmult') S.mult = 8;
-    S.world = worldAt(55); snapEnv(S.world);
+    S.world = worldAt(55); snapEnv(S.world); audio.setWorld(WORLDS[S.world].amb);
     segs.forEach((s, i) => { s.d = -SEG + i * SEG; buildSegment(s); }); nextSegD = segs[segs.length - 1].d + SEG;
     scoreV.textContent = AD(0); coinV.textContent = AD(0);
   }
@@ -1461,7 +1496,7 @@ export async function startGame(root, opts = {}) {
     // spawn world
     segs.forEach((s) => { if (S.dist - s.d - SEG / 2 > 14) { s.d = nextSegD; nextSegD += SEG; buildSegment(s); } });
     const wNow = worldAt(S.dist + 55);
-    if (wNow !== S.world) { S.world = wNow; envWorld = wNow; if (S.mode === 'playing') { showBanner(WORLDS[wNow]); audio.play('world'); } }
+    if (wNow !== S.world) { S.world = wNow; envWorld = wNow; audio.setWorld(WORLDS[wNow].amb); if (S.mode === 'playing') { showBanner(WORLDS[wNow]); audio.play('world'); } }
     if (S.mode === 'playing') while (S.nextObsD < S.dist + 120) spawnRow();
 
     // obstacles
@@ -1875,7 +1910,7 @@ export async function startGame(root, opts = {}) {
   function renderHub() {
     hubSheet.innerHTML = '';
     const tabs = el('div', 'sk-chips'); tabs.style.justifyContent = 'center';
-    [['missions', '🎯 المهام'], ['shop', '🛒 الترقيات'], ['hats', '🎩 القبعات'], ['board', '🏆 الأرقام']].forEach(([k, t]) => { const b = el('button', 'sk-chip' + (hubTab === k ? ' sk-on' : ''), t); b.addEventListener('click', () => { audio.play('click'); hubTab = k; renderHub(); }); tabs.append(b); });
+    [['missions', '🎯 المهام'], ['shop', '🛒 الترقيات'], ['hats', '🎩 القبعات'], ['worlds', '🌍 العوالم'], ['board', '🏆 الأرقام']].forEach(([k, t]) => { const b = el('button', 'sk-chip' + (hubTab === k ? ' sk-on' : ''), t); b.addEventListener('click', () => { audio.play('click'); hubTab = k; renderHub(); }); tabs.append(b); });
     hubSheet.append(tabs, el('div', 'sk-bal', `<span class="sk-coin"></span> ${AD(S.bank)}`));
     if (hubTab === 'missions') {
       const dn = dayNum(), canLogin = meta.streak.claimed !== dn, rew = 20 * Math.min(meta.streak.n, 7);
@@ -1914,6 +1949,21 @@ export async function startGame(root, opts = {}) {
         });
         row.append(info, b); hubSheet.append(row);
       });
+    } else if (hubTab === 'worlds') {
+      const sel = +(store.get('worldSel', '-1'));
+      hubSheet.append(el('small', '', 'اختار تجري فين: متتابعة يعني اللعبة بتنقلك من عالم للتاني كل ٦٥٠ متر، أو ثبّت عالم واحد تحبه.'));
+      const mk = (v, t, sub, on) => {
+        const row = el('div', 'sk-rowc'); const info = el('div', '', `${t}<small>${sub}</small>`);
+        const b = el('button', 'sk-chip' + (on ? ' sk-on' : ''), on ? 'شغّال ✓' : 'اختار');
+        b.addEventListener('click', () => {
+          store.set('worldSel', String(v)); audio.play('click');
+          segs.forEach((sg) => buildSegment(sg)); snapEnv(worldAt(55)); envWorld = worldAt(55); audio.setWorld(WORLDS[worldAt(55)].amb);
+          renderHub();
+        });
+        row.append(info, b); hubSheet.append(row);
+      };
+      mk(-1, '🔀 متتابعة', 'بتنقلك بين العوالم كل شوية', sel < 0 || sel >= WORLDS.length);
+      WORLDS.forEach((W, i) => mk(i, W.name, W.sub, sel === i));
     } else {
       hubSheet.append(el('h3', '', 'ترتيب الشلة'));
       const meName = meta.pname || 'أنا';

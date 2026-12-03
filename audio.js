@@ -1,11 +1,12 @@
 // Generated sound: SFX + oriental (Hijaz) music, all synthesized with WebAudio.
 const HIJAZ = [0, 1, 4, 5, 7, 8, 10];
 const ROOT = 146.83; // D3
+let ROOT_SHIFT = 0; // semitones, set per world
 
 function noteFreq(deg, oct = 0) {
   const n = ((deg % 7) + 7) % 7;
   const o = Math.floor(deg / 7) + oct;
-  return ROOT * Math.pow(2, (HIJAZ[n] + 12 * o) / 12);
+  return ROOT * Math.pow(2, (HIJAZ[n] + 12 * o + ROOT_SHIFT) / 12);
 }
 
 export function createAudio(store) {
@@ -84,17 +85,49 @@ export function createAudio(store) {
     return p;
   }
   const MAQSUM = ['D', 'T', '-', 'T', 'D', '-', 'T', '-'];
+  const SAIDI = ['D', 'T', '-', 'D', 'T', '-', '-', '-'];
+  const MALFOUF = ['D', 'T', 'T', '-', 'D', 'T', 'T', '-'];
+  const TICK = ['D', '-', 'T', '-', 'D', '-', 'T', '-'];
+  // per-world music + ambience flavor
+  const WORLD_MUS = {
+    saidi:   { rhythm: SAIDI, bpm: 120, root: -5 },
+    farah:   { rhythm: MALFOUF, bpm: 132, root: 2 },
+    sea:     { bpm: 92 },
+    night:   { bpm: 96, root: -3 },
+    crowd:   { bpm: 116 },
+    factory: { bpm: 100, root: -7, sparse: 1 },
+    metro:   { rhythm: TICK, bpm: 118, root: -2 },
+  };
+  let worldKey = null, ambNodes = null;
+  function startAmb() {
+    stopAmb(); if (!ctx || !worldKey) return;
+    const ns = []; const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+    const mk = (type, f, q, vol) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; if (q) fl.Q.value = q; const gg = ctx.createGain(); gg.gain.value = vol; s.connect(fl); fl.connect(gg); gg.connect(g); s.start(); ns.push(s); return fl; };
+    if (worldKey === 'sea') { const fl = mk('bandpass', 480, 0.8, 0.5); const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.09; lg.gain.value = 260; lfo.connect(lg); lg.connect(fl.frequency); lfo.start(); ns.push(lfo); g.gain.value = 0.10; }
+    else if (worldKey === 'factory') { mk('lowpass', 130, 0, 0.6); const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'square'; o.frequency.value = 55; og.gain.value = 0.05; o.connect(og); og.connect(g); o.start(); ns.push(o); g.gain.value = 0.08; }
+    else if (worldKey === 'metro') { mk('lowpass', 95, 0, 0.8); g.gain.value = 0.12; }
+    else if (worldKey === 'crowd') { mk('bandpass', 850, 2.2, 0.5); g.gain.value = 0.06; }
+    else if (worldKey === 'night') { mk('bandpass', 380, 1.4, 0.4); g.gain.value = 0.04; }
+    else if (worldKey === 'farah' || worldKey === 'saidi') { mk('bandpass', 750, 2.0, 0.5); g.gain.value = 0.05; }
+    if (!ns.length) { g.disconnect(); return; }
+    ambNodes = { g, ns };
+  }
+  function stopAmb() { if (ambNodes) { ambNodes.ns.forEach((n) => { try { n.stop(); } catch (e) { /* ignore */ } }); try { ambNodes.g.disconnect(); } catch (e) { /* ignore */ } ambNodes = null; } }
   function schedule() {
     if (!musicOn || !ctx) return;
-    const bpm = 112 + energy * 18, eighth = 60 / bpm / 2;
+    const cfg = WORLD_MUS[worldKey] || {};
+    const rhythm = cfg.rhythm || MAQSUM;
+    ROOT_SHIFT = cfg.root || 0;
+    const bpm = (cfg.bpm || 112) + energy * 18, eighth = 60 / bpm / 2;
     while (nextT < ctx.currentTime + 0.25) {
       const s = step % 8;
       if (s === 0) { bar++; if (bar % 2 === 1) phrase = newPhrase(); }
-      const m = MAQSUM[s];
+      const m = rhythm[s];
       if (m === 'D') dum(nextT); else if (m === 'T') tek(nextT);
-      if (s === 0 || s === 4) pluck(noteFreq(0, -1), nextT, 0.5, 0.35);
+      if (s === 0 || s === 4) pluck(noteFreq(0, -1), nextT, 0.5, cfg.sparse ? 0.22 : 0.35);
       const mel = phrase[(step % 16) % 8];
-      if (s % 1 === 0 && (s !== 2 && s !== 5 || bar % 4 === 0)) pluck(noteFreq(mel, 1), nextT, eighth * 1.8, 0.2);
+      if (!cfg.sparse && (s !== 2 && s !== 5 || bar % 4 === 0)) pluck(noteFreq(mel, 1), nextT, eighth * 1.8, 0.2);
+      if (cfg.sparse && (s === 2 || s === 6) && bar % 2 === 0) pluck(noteFreq(mel, 1), nextT, eighth * 1.6, 0.16);
       if (bar % 4 === 3 && s === 6) pluck(noteFreq(mel + 1, 1), nextT, eighth, 0.15);
       nextT += eighth; step++;
     }
@@ -133,8 +166,8 @@ export function createAudio(store) {
     else cur = (cur + dir + tracks.length) % tracks.length;
     if (mode === 'files' && want) playCur(); else onChange();
   }
-  function startMusic() { want = true; init(); if (ctx) applyMode(); }
-  function stopMusic() { want = false; stopGen(); pauseEl(); }
+  function startMusic() { want = true; init(); if (ctx) { applyMode(); startAmb(); } }
+  function stopMusic() { want = false; stopGen(); pauseEl(); stopAmb(); }
   function addFiles(list) {
     let n = 0;
     for (const f of Array.from(list || [])) {
@@ -156,7 +189,10 @@ export function createAudio(store) {
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.02);
   }
   return {
-    init, play, startMusic, stopMusic, setMuted, addFiles, removeTrack, next, playIdx(i) { cur = i; mode = 'files'; want = true; init(); applyMode(); onChange(); },
+    init, play, startMusic, stopMusic, setMuted, addFiles, removeTrack, next, playIdx(i) {
+      cur = i; mode = 'files'; want = true; init(); applyMode(); onChange();
+    },
+    setWorld(k) { if (k === worldKey) return; worldKey = k; if (ctx && want) startAmb(); },
     setMode(m) { mode = m; if (want) applyMode(); onChange(); },
     togglePlay() { if (mode === 'files' && tracks.length) { if (playing) { pauseEl(); want = false; } else { want = true; playCur(); } } else { if (musicOn) { stopMusic(); } else startMusic(); } onChange(); },
     setShuffle(b) { shuffle = b; onChange(); }, setVolume(v) { fileVol = v; if (fileBus) fileBus.gain.value = v; else if (el) el.volume = v; if (musicBus) musicBus.gain.value = 0.32 * (0.4 + v); },
