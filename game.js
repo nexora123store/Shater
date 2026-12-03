@@ -433,7 +433,7 @@ function kCar(name, tint, len) {
 }
 const KW = 0.54; // world scale of Kenney bones
 const CH = { outline: () => OUTLINE, low: () => !OUTLINE, faceTexCache, THREE, T, box, cyl, sph, cone, torus, cap, shade, PI, mat: (c, ds) => toonMat(c, ds ? { side: THREE.DoubleSide } : undefined) };
-  const H8 = { THREE, T, box, cyl, sph, cone, torus, add, rnd, pick, PI, labelPlane, detail: () => QC.detail };
+let H8 = null;
 function buildK(def) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const G_ = !!def.granny, obj = skeletonClone(K.gltf.scene);
@@ -619,6 +619,130 @@ const OBSTACLE_BUILD = {
     const a = labelPlane(t, '#1c4f8a', '#ffffff', 2.6, 0.78); a.position.set(0, 1.55, 0.09); g.add(a);
     const b = labelPlane(t, '#1c4f8a', '#ffffff', 2.6, 0.78); b.position.set(0, 1.55, -0.09); b.rotation.y = PI; g.add(b);
     return { g, boxes: [{ dx: 0, dz: 0, w: 2.7, d: 0.5, h: 0.9, b: 1.1 }] };
+  },
+  dog() {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const c = pick(['#8a6a4a', '#5a5a5e', '#c8a06a', '#3a3a3e']);
+    const wl = [];
+    add(inner, T(box(0.42, 0.42, 0.95), c, 0, 0.58, 0), T(box(0.32, 0.3, 0.32), c, 0, 0.88, -0.6),
+      T(box(0.14, 0.12, 0.22), shade(c, 0.7), 0, 0.8, -0.82), T(box(0.08, 0.3, 0.08), shade(c, 0.8), 0, 0.8, 0.55));
+    inner.children[3].rotation.x = -0.6;
+    [-1, 1].forEach((s) => { const e = T(cone(0.07, 0.16, 4), c, s * 0.1, 1.1, -0.6); e.rotation.x = -0.2; inner.add(e); });
+    [[-0.14, -0.32], [0.14, -0.32], [-0.14, 0.32], [0.14, 0.32]].forEach(([x, z]) => { const l = T(box(0.09, 0.55, 0.09), shade(c, 0.85), x, 0.28, z); inner.add(l); wl.push(l); });
+    inner.rotation.y = -PI / 2;
+    return { g, inner, wl, boxes: [{ dx: 0, dz: 0, w: 0.55, d: 1.0, h: 0.9, b: 0 }], cross: { sp: 4.6, sw: 13 } };
+  },
+  goat() {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const c = pick(['#e8e8e2', '#c8c0b0', '#8a8a92']);
+    const wl = [];
+    add(inner, T(box(0.46, 0.5, 1.0), c, 0, 0.72, 0), T(box(0.28, 0.28, 0.36), c, 0, 1.1, -0.6),
+      T(box(0.1, 0.14, 0.1), shade(c, 0.75), 0, 0.92, -0.68), T(box(0.07, 0.22, 0.07), shade(c, 0.8), 0, 0.95, 0.55));
+    inner.children[3].rotation.x = 0.5;
+    [-1, 1].forEach((s) => { const h = T(cyl(0.03, 0.05, 0.24, 5), '#6a5a48', s * 0.08, 1.32, -0.6); h.rotation.x = -0.5; inner.add(h); });
+    [[-0.15, -0.34], [0.15, -0.34], [-0.15, 0.34], [0.15, 0.34]].forEach(([x, z]) => { const l = T(box(0.09, 0.6, 0.09), shade(c, 0.85), x, 0.3, z); inner.add(l); wl.push(l); });
+    inner.rotation.y = -PI / 2;
+    return { g, inner, wl, boxes: [{ dx: 0, dz: 0, w: 0.6, d: 1.05, h: 1.05, b: 0 }], cross: { sp: 2.8, sw: 9 }, wobble: 1 };
+  },
+  cat() {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const c = pick(['#e8862b', '#5a5a5e', '#e8e8e2', '#8a6a4a']);
+    const wl = [];
+    add(inner, T(box(0.3, 0.3, 0.66), c, 0, 0.38, 0), T(sph(0.17, 8, 6), c, 0, 0.6, -0.42),
+      T(box(0.05, 0.4, 0.05), shade(c, 0.85), 0, 0.62, 0.4));
+    inner.children[2].rotation.x = 0.9;
+    [-1, 1].forEach((s) => { const e = T(cone(0.05, 0.1, 4), c, s * 0.07, 0.76, -0.42); inner.add(e); });
+    [[-0.09, -0.22], [0.09, -0.22], [-0.09, 0.22], [0.09, 0.22]].forEach(([x, z]) => { const l = T(box(0.06, 0.34, 0.06), shade(c, 0.85), x, 0.17, z); inner.add(l); wl.push(l); });
+    inner.rotation.y = -PI / 2;
+    return { g, inner, wl, boxes: [{ dx: 0, dz: 0, w: 0.4, d: 0.7, h: 0.55, b: 0 }], cross: { sp: 6.4, sw: 17 } };
+  },
+  moto() {
+    const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+    const c = pick(['#c0392b', '#2a6ea8', '#3a3a42']);
+    const w1 = T(torus(0.3, 0.1, 6, 12), '#1a1a1e', 0, 0.3, -0.75), w2 = T(torus(0.3, 0.1, 6, 12), '#1a1a1e', 0, 0.3, 0.75);
+    add(inner, w1, w2, T(box(0.34, 0.3, 1.2), c, 0, 0.62, 0.1), T(box(0.3, 0.16, 0.5), '#2a2a30', 0, 0.82, 0.35),
+      T(box(0.5, 0.06, 0.06), '#8a8e96', 0, 1.0, -0.62), T(sph(0.1, 7, 5), '#fff6a0', 0, 0.72, -0.95, false, { emissive: '#ffe35a' }));
+    // rider
+    add(inner, T(cap(0.16, 0.4), '#2a4a6a', 0, 1.2, 0.15), T(sph(0.17, 9, 7), '#d9a06b', 0, 1.62, 0.05), T(sph(0.18, 9, 7, 0, PI * 2, 0, PI * 0.5), '#c0392b', 0, 1.66, 0.05));
+    const aR = T(cap(0.05, 0.3), '#2a4a6a', 0.22, 1.25, -0.3); aR.rotation.x = -1.1; inner.add(aR);
+    const aL = T(cap(0.05, 0.3), '#2a4a6a', -0.22, 1.25, -0.3); aL.rotation.x = -1.1; inner.add(aL);
+    inner.rotation.y = -PI / 2;
+    return { g, inner, boxes: [{ dx: 0, dz: 0, w: 0.8, d: 2.1, h: 1.5, b: 0 }], cross: { sp: 8.5, sw: 0 }, lean: 1 };
+  },
+  manhole() {
+    const g = new THREE.Group();
+    const hole = new THREE.Mesh(cyl(0.85, 0.85, 0.06, 14), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); hole.material.userData.own = true; hole.position.y = 0.05; g.add(hole);
+    g.add(T(torus(0.85, 0.08, 6, 14), '#6a6a62', 0, 0.08, 0, false));
+    const cov = T(cyl(0.7, 0.7, 0.06, 12), '#7a7a72', 1.3, 0.3, 0.4); cov.rotation.z = 1.25; g.add(cov);
+    g.add(T(cone(0.12, 0.35, 6), '#ff7a00', -1.1, 0.2, -1.1, false));
+    return { g, boxes: [{ dx: 0, dz: 0, w: 1.5, d: 1.5, h: 1.2, b: -1 }] };
+  },
+  puddle() {
+    const g = new THREE.Group();
+    g.add(T(cyl(1.15, 1.15, 0.04, 14), '#3a7a9a', 0, 0.04, 0, false, { emissive: '#123a4a' }));
+    g.add(T(torus(0.6, 0.03, 5, 12), '#6ab0d0', 0.2, 0.07, 0.1, false), T(torus(0.85, 0.03, 5, 12), '#5a9ac0', -0.3, 0.07, -0.2, false));
+    g.children[1].rotation.x = PI / 2; g.children[2].rotation.x = PI / 2;
+    return { g, boxes: [{ dx: 0, dz: 0, w: 1.9, d: 1.9, h: 1.2, b: -1 }] };
+  },
+  scaffold() {
+    const g = new THREE.Group();
+    [-1.1, 1.1].forEach((x) => {
+      add(g, T(box(0.09, 2.3, 0.09), '#b08030', x, 1.15, -0.7), T(box(0.09, 2.3, 0.09), '#b08030', x, 1.15, 0.7),
+        T(box(0.07, 2.0, 0.07), '#b08030', x, 1.0, 0, false));
+      g.children[g.children.length - 1].rotation.x = 0.78;
+    });
+    add(g, T(box(2.5, 0.12, 1.7), '#8a6a3a', 0, 2.05, 0), T(box(2.5, 0.5, 0.08), '#b08030', 0, 1.75, -0.8), T(box(2.5, 0.5, 0.08), '#b08030', 0, 1.75, 0.8));
+    const p1 = T(cyl(0.07, 0.07, 2.4, 6), '#7a848c', 0, 2.3, 0.3); p1.rotation.z = PI / 2; g.add(p1);
+    const bk = T(box(0.5, 0.3, 0.4), '#9a5a42', 0.6, 2.26, -0.3, false); g.add(bk);
+    return { g, boxes: [{ dx: 0, dz: 0, w: 2.4, d: 1.7, h: 1.0, b: 1.05 }] };
+  },
+  walls() {
+    const g = new THREE.Group(), c = pick(['#b0907a', '#9a7a68', '#c0a088']);
+    [-1, 1].forEach((s) => {
+      add(g, T(box(2.0, 2.3, 0.5), c, s * 1.75, 1.15, 0), T(box(2.04, 0.3, 0.54), shade(c, 0.75), s * 1.75, 2.4, 0));
+      for (let i = 0; i < 3; i++) g.add(T(box(2.02, 0.06, 0.52), shade(c, 0.85), s * 1.75, 0.6 + i * 0.6, 0, false));
+    });
+    g.add(T(box(0.5, 0.9, 0.14), '#5a3a22', -0.55, 0.45, -0.2, false));
+    return { g, boxes: [{ dx: -1.75, dz: 0, w: 2.0, d: 0.6, h: 2.3, b: 0 }, { dx: 1.75, dz: 0, w: 2.0, d: 0.6, h: 2.3, b: 0 }] };
+  },
+  dropper() {
+    const g = new THREE.Group(), kind = pick(['basin', 'laundry', 'bread']), it = new THREE.Group();
+    if (kind === 'basin') add(it, T(cyl(0.42, 0.34, 0.22, 12), '#8a9ab0', 0, 0, 0), T(cyl(0.36, 0.36, 0.05, 12), '#6ab0d8', 0, 0.1, 0, false));
+    else if (kind === 'laundry') { const cl = pick(['#e84a5f', '#4adfff', '#ffd23f', '#7bd389']); add(it, T(box(0.7, 0.8, 0.06), cl, 0, 0, 0), T(box(0.5, 0.6, 0.06), pick(['#ffffff', '#ffd23f']), 0.1, -0.1, 0.05, false)); }
+    else add(it, T(cyl(0.3, 0.3, 0.08, 10), '#d8a860', 0, 0, 0), T(cyl(0.28, 0.28, 0.04, 10), '#c08a48', 0, 0.06, 0, false));
+    it.position.y = 5.4; g.add(it);
+    const marker = new THREE.Mesh(cyl(0.6, 0.6, 0.03, 12), new THREE.MeshBasicMaterial({ color: 0x1a0a0a, transparent: true, opacity: 0.45 }));
+    marker.material.userData.own = true; marker.position.y = 0.05; marker.scale.setScalar(0.4); g.add(marker);
+    return { g, dropping: { kind, it, marker, state: 'wait', vy: 0 }, boxes: [{ dx: 0, dz: 0, w: 0.8, d: 0.8, h: 0.6, b: 9 }] };
+  },
+  doorman() {
+    const chars = [
+      { n: 'الزعيم', robe: '#8a8a92', hat: 'none', hair: '#d8d8dc', line: 'الله ينور عليك يا بطل!' },
+      { n: 'الأسطى', robe: '#4a5568', hat: 'none', hair: '#2a2a2e', line: 'هات الجبت يا وحش!' },
+      { n: 'المعلم', robe: '#6a4a2a', hat: 'taq', hair: null, line: 'بالهنا والشفا!' },
+      { n: 'ست البيت', robe: '#a03a5a', hat: 'tarha', hair: null, line: 'انت جريت تاني يا شقي!' },
+    ];
+    const ch = pick(chars), g = new THREE.Group();
+    add(g, T(box(1.3, 2.6, 0.24), pick(['#c8a878', '#a88a68', '#9a8a7a']), 0, 1.3, 0), T(box(0.95, 2.2, 0.3), '#1a1208', 0, 1.1, 0.02, false));
+    const fig = new THREE.Group();
+    add(fig, T(cyl(0.24, 0.46, 1.4, 12), ch.robe, 0, 0.85, 0), T(sph(0.23, 12, 10), '#c98d5a', 0, 1.85, 0));
+    if (ch.hat === 'taq') fig.add(T(cyl(0.2, 0.22, 0.15, 10), '#f0ead8', 0, 2.04, 0));
+    else if (ch.hat === 'tarha') fig.add(T(sph(0.27, 12, 10, 0, PI * 2, 0, PI * 0.55), '#f0e8dc', 0, 1.92, 0.02));
+    else if (ch.hair) fig.add(T(sph(0.25, 12, 10, 0, PI * 2, 0, PI * 0.5), ch.hair, 0, 1.9, 0.03));
+    fig.add(T(box(0.2, 0.05, 0.04), '#1a0f08', 0, 1.78, -0.2, false));
+    const wave = T(cap(0.07, 0.4), ch.robe, 0.32, 1.5, 0); wave.rotation.z = 0.9; fig.add(wave);
+    fig.position.set(0, 0, 0.08); g.add(fig);
+    return { g, deco: { fig, wave, line: ch.line, name: ch.n, said: false, t: 0 }, boxes: [] };
+  },
+  door() {
+    const g = new THREE.Group(), c = pick(['#2f7d5b', '#7a4a2a', '#3b6fb6']);
+    add(g, T(box(0.24, 2.4, 0.4), '#c9b285', -0.85, 1.2, 0), T(box(0.24, 2.4, 0.4), '#c9b285', 0.85, 1.2, 0), T(box(1.95, 0.35, 0.42), '#d8c49a', 0, 2.5, 0));
+    const panel = new THREE.Group(); panel.position.set(-0.72, 0, 0);
+    const pm = T(box(1.44, 2.2, 0.14), c, 0.72, 1.1, 0); panel.add(pm);
+    panel.add(T(box(0.5, 0.5, 0.16), shade(c, 0.7), 0.72, 1.5, 0, false), T(sph(0.06, 6, 5), '#e8c25b', 1.3, 1.1, 0.12, false));
+    g.add(panel);
+    const lamp = T(sph(0.09, 6, 5), '#ff5e3d', 0, 2.85, 0, false, { emissive: '#ff3a2a' }); g.add(lamp);
+    return { g, door: true, doorPanel: panel, doorLamp: lamp, doorDx: 0, boxes: [{ dx: 0, dz: 0, w: 1.5, d: 0.4, h: 2.2, b: 0 }] };
   },
   crates() {
     const g = new THREE.Group(), cols = ['#9a6a3a', '#8a5a2a', '#7a4e24'];
@@ -850,6 +974,48 @@ export async function startGame(root, opts = {}) {
   function texMat(color, tex, mult) { const k = color + tex.uuid; let m = texMats.get(k); if (!m) { m = new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(mult), map: tex, gradientMap: gradient }); texMats.set(k, m); } return m; }
   const texMesh = (geo, color, tex, mult, x, y, z) => { const m = new THREE.Mesh(geo, texMat(color, tex, mult)); m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true; return m; };
 
+  H8 = { THREE, T, box, cyl, sph, cone, torus, add, rnd, pick, PI, labelPlane, detail: () => QC.detail };
+  // ---------- street life NPCs (visual) ----------
+  const LIFE_BUILDERS = {
+    cafe() {
+      const g = new THREE.Group();
+      add(g, T(cyl(0.4, 0.4, 0.05, 10), '#8a5a3a', 0, 0.65, 0), T(cyl(0.05, 0.05, 0.65, 6), '#5a4a3a', 0, 0.32, 0));
+      [-1, 1].forEach((s) => {
+        const man = new THREE.Group(), robe = pick(['#7a4a2a', '#3a5a8a', '#6a6a72']);
+        add(man, T(cyl(0.22, 0.4, 1.2, 10), robe, 0, 0.75, 0), T(sph(0.2, 10, 8), pick(['#c98d5a', '#a06844']), 0, 1.55, 0), T(cyl(0.17, 0.19, 0.12, 8), '#f0ead8', 0, 1.72, 0));
+        man.position.set(s * 0.7, 0, 0.3); man.rotation.y = s * -0.8; g.add(man);
+      });
+      g.add(T(cyl(0.06, 0.06, 0.12, 6), '#e8e8e2', 0.15, 0.72, 0, false));
+      return g;
+    },
+    kids() {
+      const g = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const kid = new THREE.Group(), sh = pick(['#e84a5f', '#4adfff', '#7bd389', '#ffd23f']);
+        add(kid, T(box(0.3, 0.4, 0.2), sh, 0, 0.75, 0), T(sph(0.16, 10, 8), pick(['#c98d5a', '#8a5a3a']), 0, 1.1, 0),
+          T(cap(0.05, 0.3), '#3a3a46', -0.09, 0.3, 0), T(cap(0.05, 0.3), '#3a3a46', 0.09, 0.3, 0),
+          T(cap(0.045, 0.26), sh, -0.2, 0.85, 0), T(cap(0.045, 0.26), sh, 0.2, 0.85, 0));
+        kid.position.set(-0.7 + i * 0.7, 0, (i % 2) * 0.8 - 0.4); kid.rotation.y = rnd(0, PI * 2); g.add(kid);
+      }
+      g.add(T(sph(0.14, 8, 6), '#e8e8e2', 0.3, 0.14, 0.2));
+      return g;
+    },
+    laundry() {
+      const g = new THREE.Group(), robe = pick(['#a03a5a', '#3a6a8a', '#8a6a2a']);
+      add(g, T(cyl(0.22, 0.42, 1.3, 10), robe, 0, 0.8, 0), T(sph(0.2, 10, 8), '#c98d5a', 0, 1.6, 0), T(sph(0.23, 10, 8, 0, PI * 2, 0, PI * 0.55), '#f0e8dc', 0, 1.66, 0.02));
+      const arm = T(cap(0.06, 0.35), robe, 0.3, 1.4, -0.1); arm.rotation.x = -1.6; g.add(arm);
+      g.add(T(box(0.5, 0.6, 0.05), pick(['#e84a5f', '#4adfff', '#ffffff']), 0.45, 1.75, -0.35, false));
+      return g;
+    },
+  };
+  function lifeProp() {
+    const kind = pick(Object.keys(LIFE_BUILDERS));
+    const g = LIFE_BUILDERS[kind]();
+    g.position.set(pick([-1, 1]) * rnd(4.6, 5.6), 0, rnd(-SEG * 0.42, SEG * 0.42));
+    g.rotation.y = g.position.x > 0 ? -PI / 2 + rnd(-0.3, 0.3) : PI / 2 + rnd(-0.3, 0.3);
+    return g;
+  }
+
   // ---------- track segments ----------
   const segGroup = new THREE.Group(); scene.add(segGroup);
   const segs = [];
@@ -1016,6 +1182,7 @@ export async function startGame(root, opts = {}) {
     });
     if (W.extras) worldExtras(H8, g, W, SEG);
     if (!W.interior && QC.detail > 0.4 && Math.random() < 0.7) bunting(g, W);
+    if (!W.interior && QC.detail > 0 && Math.random() < 0.55) g.add(lifeProp());
     bake(seg);
   }
 
@@ -1234,13 +1401,16 @@ export async function startGame(root, opts = {}) {
     scene.remove(g);
     g.traverse((m) => { if (m.geometry && m.geometry.userData.own) { m.geometry.dispose(); m.geometry.userData.own = false; } const mt = m.material; if (mt && mt.userData && mt.userData.own) { mt.dispose(); mt.userData.own = false; } });
   }
+  const vendors = []; let chaser = null;
   function clearEntities() {
-    [obstacles, coinsE, boots].forEach((arr) => { arr.forEach((o) => drop(o.g)); arr.length = 0; });
+    [obstacles, coinsE, boots, vendors].forEach((arr) => { arr.forEach((o) => drop(o.g)); arr.length = 0; });
+    if (chaser) chaser.g.visible = false;
   }
   function pickObstacle() {
-    const Wo = WORLDS[S.world] && WORLDS[S.world].obsW;
+    const Wi = WORLDS[S.world] || {};
+    const Wo = Wi.obsW;
     const avail = Object.entries(OBSTACLE_META).filter(([, m]) => S.dist >= m.minD)
-      .map(([k, m]) => [k, Wo && Wo[k] !== undefined ? Wo[k] : m.weight]).filter(([, w]) => w > 0);
+      .map(([k, m]) => [k, Wo && Wo[k] !== undefined ? Wo[k] : m.weight]).filter(([k, w]) => w > 0 && !((k === 'dropper' || k === 'doorman') && (Wi.interior || Wi.noBuildings)));
     if (!avail.length) return 'barrier';
     const total = avail.reduce((s, [, w]) => s + w, 0); let r = Math.random() * total;
     for (const [k, w] of avail) { r -= w; if (r <= 0) return k; }
@@ -1250,6 +1420,8 @@ export async function startGame(root, opts = {}) {
     const b = OBSTACLE_BUILD[type](); const meta = OBSTACLE_META[type];
     const o = Object.assign({ type, meta, d, x: LANES[lane], lane, active: false, dir: Math.random() < 0.5 ? -1 : 1, t: Math.random() * 5 }, b);
     if (type === 'mother' || type === 'driver') { const gp = type === 'driver' ? 2.4 : 2.2; o.gp = gp; o.x = -o.dir * 5.2; o.inner.rotation.y = o.dir > 0 ? -PI / 2 : PI / 2; o.boxes[1].dx = o.dir * gp; }
+    if (o.cross) { o.x = -o.dir * 5.8; if (o.inner) o.inner.rotation.y = o.dir > 0 ? -PI / 2 : PI / 2; }
+    if (o.door) o.t = Math.random() * 2.6;
     scene.add(o.g); obstacles.push(o); return o;
   }
   function spawnRow() {
@@ -1258,10 +1430,11 @@ export async function startGame(root, opts = {}) {
     const lanes = [0, 1, 2].filter((l) => l !== free).sort(() => Math.random() - 0.5).slice(0, n);
     lanes.forEach((l) => {
       let type = pickObstacle();
-      if ((type === 'mother' || type === 'driver') && n > 1) type = 'tuktuk';
+      const MOV = ['mother', 'driver', 'dog', 'goat', 'cat', 'moto'];
+      if (MOV.includes(type) && (n > 1 || used.includes('mv'))) type = 'tuktuk';
       if (lanes.length > 1 && OBSTACLE_META[type].kind === 'block' && used.includes('block')) type = 'barrier';
-      used.push(OBSTACLE_META[type].kind);
-      spawnObstacle(type, (type === 'mother' || type === 'driver') ? 1 : l, d);
+      used.push(MOV.includes(type) ? 'mv' : OBSTACLE_META[type].kind);
+      spawnObstacle(type, MOV.includes(type) ? 1 : l, d);
     });
     // coin line in the free lane, arcs when obstacles are low
     if (Math.random() < 0.8) {
@@ -1271,11 +1444,63 @@ export async function startGame(root, opts = {}) {
     // coins on top of jump obstacles as an arc (rewards jumping)
     lanes.forEach((l) => { const o = obstacles[obstacles.length - 1]; if (o && o.meta.kind === 'jump' && Math.random() < 0.5) for (let i = 0; i < 5; i++) spawnCoin(LANES[l], 1.0 + Math.sin((i / 4) * PI) * 1.5, d - 4.4 + i * 2.2); });
     if (S.dist > 60 && S.dist >= S.nextBootD) { S.nextBootD = S.dist + rnd(300, 460); const type = pickPow(); const g = makePow(type); const lane = free; scene.add(g); boots.push({ g, type, d: d - 12, x: LANES[lane], y: 0.9 }); }
-    const gap = (clamp(40 - S.speed * 0.75, 17, 36) + rnd(0, 6)) * (S.rush > 0 ? 0.72 : 1);
+    if (S.dist > 140 && S.dist >= S.nextVendD) { S.nextVendD = S.dist + rnd(300, 500); const vt = pick(Object.keys(VENDORS)); const v = VENDORS[vt].build(); const lane = free; scene.add(v.g); vendors.push(Object.assign({ type: vt, d: d - 16, x: LANES[lane] }, v)); }
+    const diffG = store.get('diff', 'normal');
+    const gap = (clamp(40 - S.speed * 0.75, 17, 36) + rnd(0, 6)) * (S.rush > 0 ? 0.72 : 1) * (diffG === 'easy' ? 1.18 : diffG === 'hard' ? 0.85 : 1);
     if (S.rush > 0) for (let i = 0; i < 6; i++) spawnCoin(LANES[free], 0.9, d - 8 + i * 2.2);
     S.nextObsD = d + gap;
   }
   function spawnCoin(x, y, d) { const g = makeCoin(); scene.add(g); coinsE.push({ g, d, x, y, got: false }); }
+
+  // ---------- street vendors (touch = reward) ----------
+  function vendMan(robe, skin) {
+    const m = new THREE.Group();
+    add(m, T(cyl(0.24, 0.44, 1.35, 12), robe, 0, 0.9, 0), T(sph(0.22, 12, 10), skin || '#c98d5a', 0, 1.82, 0), T(cyl(0.2, 0.22, 0.14, 10), '#f0ead8', 0, 2.0, 0));
+    const arm = T(cap(0.06, 0.35), robe, 0.32, 1.3, -0.1); arm.rotation.x = -1.0; m.add(arm);
+    return m;
+  }
+  const VENDORS = {
+    soos: { phrase: 'عرقسوس يا رايق!', build() {
+      const g = new THREE.Group(); const m = vendMan('#7a4a8a'); g.add(m);
+      add(g, T(cyl(0.3, 0.3, 0.7, 10), '#d8b84a', 0, 1.25, 0.42, false, { transparent: true, opacity: 0.85, emissive: '#5a4a10' }), T(cyl(0.32, 0.32, 0.08, 10), '#b08a2a', 0, 1.62, 0.42, false));
+      g.add(T(cyl(0.06, 0.06, 0.14, 6), '#e8e8e2', 0.34, 1.35, -0.25, false));
+      return { g };
+    } },
+    batata: { phrase: 'بطاطا سخنة!', build() {
+      const g = new THREE.Group();
+      add(g, T(box(1.1, 0.7, 1.5), '#8a3a2a', 0, 0.6, 0), T(box(1.14, 0.1, 1.54), '#d8b85a', 0, 1.0, 0, false),
+        T(cyl(0.08, 0.08, 0.5, 6), '#5a5a5e', 0.4, 1.3, 0.5), T(sph(0.14, 6, 5), '#9a9a9e', 0.4, 1.62, 0.5, false),
+        T(cyl(0.24, 0.24, 0.12, 8), '#3a3a3e', -0.62, 0.24, 0), T(cyl(0.24, 0.24, 0.12, 8), '#3a3a3e', 0.62, 0.24, 0));
+      g.children[4].rotation.z = PI / 2; g.children[5].rotation.z = PI / 2;
+      for (let i = 0; i < 5; i++) g.add(T(sph(0.09, 6, 5), '#e8862b', rnd(-0.3, 0.3), 1.1, rnd(-0.5, 0.5), false));
+      const m = vendMan('#3a5a3a'); m.position.set(0, 0, 1.1); m.rotation.y = PI; g.add(m);
+      return { g };
+    } },
+    foul: { phrase: 'فول يا فول!', build() {
+      const g = new THREE.Group();
+      add(g, T(box(1.0, 0.6, 1.3), '#2a5a8a', 0, 0.55, 0), T(cyl(0.42, 0.36, 0.55, 12), '#b8bcc4', 0, 1.1, 0), T(cyl(0.44, 0.44, 0.08, 12), '#8a8e96', 0, 1.4, 0, false),
+        T(cyl(0.24, 0.24, 0.12, 8), '#3a3a3e', -0.56, 0.24, 0), T(cyl(0.24, 0.24, 0.12, 8), '#3a3a3e', 0.56, 0.24, 0));
+      g.children[3].rotation.z = PI / 2; g.children[4].rotation.z = PI / 2;
+      const m = vendMan('#6a3a2a'); m.position.set(0, 0, 1.0); m.rotation.y = PI; g.add(m);
+      return { g };
+    } },
+  };
+
+  // ---------- the chaser: angry neighbor who closes in when you stumble ----------
+  function makeChaser() {
+    const g = new THREE.Group(), wl = [], robe = pick(['#7a4a2a', '#3a5a8a', '#5a3a6a']);
+    add(g, T(cyl(0.26, 0.5, 1.5, 12), robe, 0, 0.95, 0), T(sph(0.24, 12, 10), '#c98d5a', 0, 1.95, 0),
+      T(cyl(0.2, 0.22, 0.16, 10), '#f0ead8', 0, 2.16, 0), T(box(0.22, 0.05, 0.05), '#1a0f08', 0, 1.86, -0.22, false));
+    const b1 = T(box(0.12, 0.04, 0.03), '#1a0f08', -0.09, 2.04, -0.2, false); b1.rotation.z = 0.4; g.add(b1);
+    const b2 = T(box(0.12, 0.04, 0.03), '#1a0f08', 0.09, 2.04, -0.2, false); b2.rotation.z = -0.4; g.add(b2);
+    [-1, 1].forEach((s) => { const l = T(cap(0.09, 0.5), '#3a3a46', s * 0.13, 0.3, 0); g.add(l); wl.push(l); });
+    const ra = new THREE.Group(); ra.position.set(0.34, 1.6, 0);
+    ra.add(T(cap(0.07, 0.45), robe, 0, 0.22, 0), T(box(0.14, 0.05, 0.3), '#c0392b', 0, 0.55, -0.05, false));
+    ra.rotation.x = -2.4; g.add(ra);
+    const la = T(cap(0.07, 0.4), robe, -0.34, 1.5, 0); la.rotation.x = -0.8; g.add(la);
+    g.visible = false;
+    return { g, wl, ra, t: 0, warn1: 0, warn2: 0 };
+  }
 
   // ---------- control ----------
   function setLane(l) { if (l < 0 || l > 2 || l === S.lane) return; S.lane = l; audio.play('lane'); }
@@ -1366,7 +1591,7 @@ export async function startGame(root, opts = {}) {
 
   function resetRun() {
     clearEntities();
-    Object.assign(S, { t: 0, phraseT: 4, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, streak: 0, speed: 0 });
+    Object.assign(S, { t: 0, phraseT: 4, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, nextVendD: 300, streak: 0, speed: 0, chase: 0 });
     hidePows();
     const perk = charDef().perk;
     S.shield = perk === 'shield' ? 1 : perk === 'shield2' ? 2 : 0;
@@ -1375,6 +1600,7 @@ export async function startGame(root, opts = {}) {
     if (perk === 'startmult') S.mult = 8;
     S.world = worldAt(55); snapEnv(S.world); audio.setWorld(WORLDS[S.world].amb);
     segs.forEach((s, i) => { s.d = -SEG + i * SEG; buildSegment(s); }); nextSegD = segs[segs.length - 1].d + SEG;
+    if (chaser) { chaser.g.visible = false; chaser.warn1 = chaser.warn2 = 0; }
     scoreV.textContent = AD(0); coinV.textContent = AD(0);
   }
   function startRun() {
@@ -1471,7 +1697,8 @@ export async function startGame(root, opts = {}) {
   function update(dt) {
     const perk = charDef().perk;
     S.t += dt;
-    const base = Math.min(31, 15 + S.dist * 0.0055);
+    const diff = store.get('diff', 'normal');
+    const base = Math.min(31, (15 + S.dist * 0.0055) * (diff === 'easy' ? 0.85 : diff === 'hard' ? 1.15 : 1));
     const target = S.mode === 'over' ? 0 : base * (S.boots > 0 ? 1.4 : 1);
     S.speed += (target - S.speed) * Math.min(1, dt * (S.mode === 'over' ? 4 : 2.2));
     S.dist += S.speed * dt;
@@ -1502,6 +1729,21 @@ export async function startGame(root, opts = {}) {
     // obstacles
     for (let i = obstacles.length - 1; i >= 0; i--) {
       const o = obstacles[i]; const z = S.dist - o.d;
+      if (o.dropping) {
+        const D = o.dropping;
+        if (D.state === 'wait' && z > -14) { D.state = 'fall'; audio.play('fall'); }
+        if (D.state === 'fall') {
+          D.vy += 22 * dt; D.it.position.y -= D.vy * dt; D.it.rotation.x += dt * 3;
+          D.marker.scale.setScalar(0.4 + (1 - D.it.position.y / 5.4) * 0.7);
+          o.boxes[0].b = D.it.position.y - 0.3; o.boxes[0].h = 0.6;
+          if (D.it.position.y <= 0.12) { emit(o.x, 0.4, z, '#c8c8d8', 14, 3, 4, 0.4, 0.7, 10); audio.play('smash'); drop(o.g); obstacles.splice(i, 1); continue; }
+        }
+      }
+      if (o.deco) {
+        const D = o.deco;
+        if (z > -30 && D.t < 1) { D.t = Math.min(1, D.t + dt * 1.4); D.fig.position.z = 0.08 + D.t * 0.55; D.fig.rotation.y = Math.sin(D.t * PI) * -0.3; D.wave.rotation.z = 0.9 + Math.sin(S.t * 7) * 0.3; }
+        if (!D.said && z > -3 && z < 4) { D.said = true; say([D.line], true); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.8; } }
+      }
       if (o.type === 'mother' || o.type === 'driver') {
         o.t += dt;
         if (!o.active && z > -36) o.active = true;
@@ -1510,16 +1752,58 @@ export async function startGame(root, opts = {}) {
         o.ch.position.y = Math.abs(Math.sin(o.t * 14)) * 0.08;
         const sw2 = Math.sin(o.t * 9); if (o.slp) o.slp.rotation.x = -0.2 + sw2 * 0.5; if (o.sd) o.sd.rotation.x = -0.3 + sw2 * 0.4;
       }
+      if (o.cross) {
+        o.t += dt;
+        if (!o.active && z > -36) o.active = true;
+        if (o.active) o.x += o.dir * o.cross.sp * dt;
+        if (o.wl) { const sw = Math.sin(o.t * o.cross.sw) * 0.8; o.wl[0].rotation.x = sw; o.wl[1].rotation.x = -sw; o.wl[2].rotation.x = -sw; o.wl[3].rotation.x = sw; }
+        if (o.lean) o.inner.rotation.z = Math.sin(o.t * 5) * 0.08;
+        if (o.wobble) o.inner.rotation.z = Math.sin(o.t * 3) * 0.07;
+      }
+      if (o.door) {
+        o.t += dt; const ph = o.t % 2.6, open = ph < 1.5;
+        o.doorPanel.rotation.y = open ? -1.85 : 0;
+        o.boxes[0].dx = open ? 99 : o.doorDx;
+        if (o.doorLamp) o.doorLamp.material = open ? o.doorLamp.userData.g || (o.doorLamp.userData.g = toonMat('#3dc46a', { emissive: '#1a7a3a' })) : o.doorLamp.userData.r || (o.doorLamp.userData.r = toonMat('#ff5e3d', { emissive: '#c02a1a' }));
+      }
       o.g.position.set(o.x, 0, z);
-      if (z > 18) { drop(o.g); obstacles.splice(i, 1); continue; }
+      if (z > 18 || (o.cross && Math.abs(o.x) > 7.2)) { drop(o.g); obstacles.splice(i, 1); continue; }
       if (S.mode === 'playing' && !o.passed && z > 2.2) { o.passed = true; const near = Math.abs(S.x - o.x) < 1.9 && o.meta.kind === 'block' && S.y <= 0.01; if (near && Math.abs(S.x - o.x) > 1.1) { say('near'); S.bonus += 50; bumpCombo(2); popText('قريبة! +٥٠'); mp('near', 1); } }
       if (S.mode === 'playing' && S.jet <= 0 && z > -4 && z < 4 && collide(o)) {
         if (S.inv > 0 || S.boots > 0) {
           if (S.boots > 0) { emit(o.x, 1, z, '#ffd23f', 18, 5, 6, 0.6, 0.9, 12, S.speed * 0.3); audio.play('smash'); S.shake = Math.max(S.shake, 0.35); say('smash'); drop(o.g); obstacles.splice(i, 1); }
         } else if (S.shield > 0) {
-          S.shield--; S.inv = 1.2; S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); drop(o.g); obstacles.splice(i, 1);
+          S.shield--; S.inv = 1.2; S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); drop(o.g); obstacles.splice(i, 1); S.chase = Math.min(1, (S.chase || 0) + 0.4);
         } else { gameOver(); }
       }
+    }
+    // vendors: touch for a reward
+    for (let i = vendors.length - 1; i >= 0; i--) {
+      const v = vendors[i], z = S.dist - v.d;
+      v.g.position.set(v.x, Math.abs(Math.sin(S.t * 6 + v.d)) * 0.05, z);
+      if (S.mode === 'playing' && Math.abs(v.x - S.x) < 1.1 && Math.abs(z) < 1.3 && S.y < 1.6) {
+        const gain = 25 + Math.floor(S.combo / 2);
+        S.runCoins += gain; bumpCombo(2); popText(VENDORS[v.type].phrase + ' +' + AD(gain)); audio.play('power'); buzz(40);
+        emit(v.x, 1.2, z, '#ffd23f', 16, 3, 5, 0.5, 0.9, 8); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.9; }
+        coinV.textContent = AD(S.runCoins); drop(v.g); vendors.splice(i, 1); continue;
+      }
+      if (z > 12) { drop(v.g); vendors.splice(i, 1); }
+    }
+    // chaser
+    if (S.mode === 'playing') {
+      if (!chaser) { chaser = makeChaser(); scene.add(chaser.g); }
+      if (S.chase >= 1) { popText('مسكك!'); emit(S.x, 1.2, 2, '#ff5a3d', 20, 4, 5, 0.5, 0.8, 10); S.chase = 0; gameOver(); }
+      else if (S.chase > 0.02) {
+        S.chase = Math.max(0, S.chase - dt * (S.boots > 0 ? 0.09 : 0.026));
+        chaser.t += dt * (0.8 + S.chase * 0.6); chaser.g.visible = true;
+        const cz = 0.9 + (1 - S.chase) * 3.6;
+        chaser.g.position.set(chaser.g.position.x + (S.x * 0.7 - chaser.g.position.x) * Math.min(1, dt * 3), Math.abs(Math.sin(chaser.t * 13)) * 0.12, cz);
+        const sw = Math.sin(chaser.t * 13) * 0.9;
+        chaser.wl[0].rotation.x = sw; chaser.wl[1].rotation.x = -sw; chaser.ra.rotation.x = -2.4 + Math.sin(chaser.t * 13) * 0.35;
+        if (S.chase > 0.55 && !chaser.warn1) { chaser.warn1 = 1; popText('حاسب! اللي وراك بيقرب!'); buzz(90); }
+        if (S.chase > 0.82 && !chaser.warn2) { chaser.warn2 = 1; popText('اجرييي! هيمسكك!'); say('near', true); buzz(150); }
+        if (S.chase < 0.3) { chaser.warn1 = 0; chaser.warn2 = 0; }
+      } else if (chaser) chaser.g.visible = false;
     }
     // coins
     const magnet = perk === 'magnet' || S.mag > 0;
@@ -1875,6 +2159,9 @@ export async function startGame(root, opts = {}) {
     sset.append(el('label', 'sk-t', 'جودة الرسوم'));
     const q = el('div', 'sk-chips'); QN.forEach(([v, t]) => { const b = el('button', 'sk-chip' + (qName === v ? ' sk-on' : ''), t); b.addEventListener('click', () => { audio.play('click'); applyQuality(v, true); renderSettings(); }); q.append(b); }); sset.append(q);
     sset.append(el('small', '', 'لو اللعبة تقيلة على موبايلك اختار متوسط أو منخفض.'));
+    sset.append(el('label', 'sk-t', 'مستوى الصعوبة'));
+    const dc = el('div', 'sk-chips'); [['easy', 'سهل'], ['normal', 'عادي'], ['hard', 'صعب']].forEach(([v, t]) => { const b = el('button', 'sk-chip' + (store.get('diff', 'normal') === v ? ' sk-on' : ''), t); b.addEventListener('click', () => { audio.play('click'); store.set('diff', v); renderSettings(); }); dc.append(b); }); sset.append(dc);
+    sset.append(el('small', '', 'الصعب أسرع والمسافات بين العوائق أقرب.. والجايزة أكبر!'));
     const vb = el('button', 'sk-chip' + (meta.vib ? ' sk-on' : ''), meta.vib ? 'الاهتزاز شغّال' : 'الاهتزاز مقفول'); vb.addEventListener('click', () => { meta.vib = meta.vib ? 0 : 1; saveMeta(); if (meta.vib) buzz(40); renderSettings(); }); sset.append(vb, el('hr', 'sk-hr'));
     sset.append(el('label', 'sk-t', 'خامات الأسفلت والرصيف: Poly Haven (CC0). الشخصيات والمباني والعربيات: Kenney.nl (CC0)'));
     const st = audio.state; sset.append(el('label', 'sk-t', 'الموسيقى'));
@@ -2100,6 +2387,7 @@ export async function startGame(root, opts = {}) {
     spawn(type, lane, ahead) { return spawnObstacle(type, lane, S.dist + ahead); },
     forceWorld(i) { S.dist = i * WORLD_LEN - 56 + 0; },
     cheat(o) { Object.assign(S, o); },
+    dbg() { return JSON.stringify({ vendors: vendors.map((v) => ({ t: v.type, x: v.x, z: S.dist - v.d })), chase: S.chase, chaseVis: chaser ? chaser.g.visible : false, chaseZ: chaser ? chaser.g.position.z : null, obs: obstacles.map((o) => ({ t: o.type, z: Math.round((S.dist - o.d) * 10) / 10, drop: o.dropping ? o.dropping.state : null, itY: o.dropping ? Math.round(o.dropping.it.position.y * 10) / 10 : null, deco: o.deco ? { t: o.deco.t, said: o.deco.said } : null })) }); },
   };
   window.__sk = api;
   return api;

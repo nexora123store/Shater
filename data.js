@@ -246,6 +246,17 @@ export const OBSTACLE_META = {
   crates:  { name: 'صناديق خضار', kind: 'jump', weight: 0, minD: 0 },
   gate:    { name: 'بوابة تذاكر', kind: 'slide', weight: 0, minD: 0 },
   pipes:   { name: 'مواسير', kind: 'slide', weight: 0, minD: 0 },
+  dog:     { name: 'كلب قاطع', kind: 'jump', weight: 2, minD: 120 },
+  goat:    { name: 'معزة قاطعة', kind: 'jump', weight: 1.6, minD: 150 },
+  cat:     { name: 'قطة قاطعة', kind: 'jump', weight: 1.6, minD: 100 },
+  moto:    { name: 'موتوسيكل من الجنب', kind: 'block', weight: 2, minD: 220 },
+  manhole: { name: 'بالوعة مفتوحة', kind: 'jump', weight: 2, minD: 30 },
+  puddle:  { name: 'بركة مية', kind: 'jump', weight: 1.6, minD: 30 },
+  scaffold:{ name: 'سقالة', kind: 'slide', weight: 2, minD: 80 },
+  walls:   { name: 'ممر ضيق', kind: 'block', weight: 1.6, minD: 250 },
+  door:    { name: 'باب بيتقفل', kind: 'block', weight: 1.6, minD: 160 },
+  dropper: { name: 'بلكونة بترمي', kind: 'block', weight: 1.2, minD: 180 },
+  doorman: { name: 'شخصية مشهورة', kind: 'deco', weight: 0.9, minD: 220 },
 };
 
 export const TEXT = {

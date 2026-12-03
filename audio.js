@@ -53,6 +53,7 @@ export function createAudio(store) {
     lane(t) { noise(t, 0.09, 0.25, 1800, 700, 'bandpass'); },
     coin(t) { tone('square', 988, 988, t, 0.07, 0.18); tone('square', 1319, 1319, t + 0.06, 0.14, 0.18); },
     hit(t) { noise(t, 0.45, 0.9, 1200, 80, 'lowpass'); tone('sawtooth', 220, 45, t, 0.5, 0.5); },
+      fall(t) { noise(t, 0.7, 0.35, 2600, 320, 'bandpass'); },
     smash(t) { noise(t, 0.3, 0.7, 2500, 200, 'bandpass'); tone('square', 330, 110, t, 0.2, 0.3); },
     power(t) { [0, 4, 7, 12].forEach((s, i) => tone('triangle', 330 * Math.pow(2, s / 12), 330 * Math.pow(2, s / 12), t + i * 0.07, 0.18, 0.35)); },
     click(t) { tone('square', 700, 500, t, 0.06, 0.2); },
