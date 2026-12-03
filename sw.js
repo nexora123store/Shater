@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION whenever you change any game file.
-const VERSION = 'sk-v8b';
+const VERSION = 'sk-v8c';
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png',

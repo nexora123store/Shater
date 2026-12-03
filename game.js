@@ -23,8 +23,27 @@ const GEAR = SVG('<path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.4 5.2l1.6 
 const POW = {
   boots: { base: 6, icon: '👟', name: 'جزمة سحرية' }, magnet: { base: 7, icon: '🧲', name: 'مغناطيس' }, mult: { base: 8, icon: '✖️٢', name: 'لحاليح ×٢' },
   jet: { base: 5, icon: '🚀', name: 'جيت باك' }, star: { base: 5, icon: '⭐', name: 'حماية' },
+  luck: { base: 9, icon: '🍀', name: 'حظ سعيد' }, hjump: { base: 9, icon: '🦵', name: 'رجل زنبرك' },
 };
 const UPCOST = [100, 200, 350, 550, 800];
+const TITLES = [
+  { id: 'gold', icon: '🪙', name: 'جامع الدهب', desc: 'اجمع ٥٠٠ لحليح في جولة واحدة', test: (s) => s.runCoins >= 500 },
+  { id: 'far', icon: '🛣️', name: 'مشوار طويل', desc: 'اجري ٢٠٠٠ متر في جولة واحدة', test: (s) => s.dist >= 2000 },
+  { id: 'combo', icon: '🔥', name: 'ملك الكومبو', desc: 'وصّل كومبو ×٢٠', test: (s) => s.maxCombo >= 20 },
+  { id: 'vend', icon: '🛒', name: 'صاحب البائعين', desc: 'خد جايزة من ٣ بائعين في جولة واحدة', test: (s) => s.vends >= 3 },
+  { id: 'chase', icon: '🩴', name: 'هربان من الجار', desc: 'الجار يقرب منك جامد وتفلت', test: (s) => s.chaseMax >= 0.8 },
+  { id: 'dawn', icon: '🌅', name: 'عداء الفجر', desc: 'اخلص جولة قبل الساعة ٦ الصبح', test: () => new Date().getHours() < 6 },
+];
+const SCENE_LINES = [
+  'البطل بيجري والحارة كلها بتتفرج عليه',
+  'لقطة بطيئة: لمبه يعدي من فوق الحفرة والجمهور يزقف',
+  'مشهد حماسي: المطاردة مستمرة والبطل مش ناوي يقف',
+  'لقطة جوية: الشارع ماشي بالعرض والبطل في النص',
+  'مشهد درامي: البطل بص ورا.. اللي بيلحقه لسه موجود',
+  'لقطة كوميدية: البائع بيبص للبطل ويهز راسه بإعجاب',
+  'مشهد أكشن: القفزة دي هتتكرر في التتر النهائي',
+  'لقطة نهائية: البطل ماشي وسط الشمس والموسيقى عالية',
+];
 const HATS = [{ id: 'party', name: 'قبعة حفلة', cost: 100 }, { id: 'shades', name: 'نضارة شمس', cost: 120 }, { id: 'fez', name: 'طربوش', cost: 150 }, { id: 'helmet', name: 'خوذة', cost: 200 }, { id: 'cowboy', name: 'كاوبوي', cost: 250 }, { id: 'crown', name: 'تاج', cost: 500 }];
 const AD = (n) => String(Math.floor(n)).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -74,6 +93,9 @@ const CSS = `
 .sk-bubble:after{content:'';position:absolute;left:50%;bottom:-11px;margin-left:-8px;border:8px solid transparent;border-top-color:#1b1030;border-bottom:0}
 .sk-bubble.sk-on{opacity:1}
 .sk-banner{position:absolute;left:0;right:0;top:26%;text-align:center;pointer-events:none;opacity:0;z-index:6}
+.sk-scene{position:absolute;left:6%;right:6%;top:15%;background:#14141c;border:3px solid #ffd23f;border-radius:14px;padding:10px 12px;color:#fff;text-align:center;font-weight:700;pointer-events:none;opacity:0;transition:opacity .25s;z-index:7;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.sk-scene small{display:block;color:#ffd23f;font-weight:400;margin-top:2px}
+.sk-scene.sk-on{opacity:1}
 .sk-banner b{display:block;font-size:46px;text-shadow:0 4px 0 #000,0 0 22px rgba(255,200,80,.9);letter-spacing:0}
 .sk-banner span{display:block;font-size:22px;text-shadow:0 2px 0 #000}
 .sk-banner.sk-on{animation:skBan 2.6s ease-out forwards}
@@ -1031,7 +1053,9 @@ export async function startGame(root, opts = {}) {
   })();
   const WOFF = SEASON ? Math.max(0, WORLDS.findIndex((w) => w.ramadan)) : 0;
   if (SEASON === 'eid') { const rw = WORLDS[WOFF]; rw.name = 'عيد سعيد'; rw.sub = 'زينة وبهجة وكحك'; }
+  let worldOv = -1;
   const worldAt = (d) => {
+    if (worldOv >= 0) return worldOv;
     const sel = +(store.get('worldSel', '-1'));
     if (sel >= 0 && sel < WORLDS.length) return sel;
     return (Math.floor(Math.max(0, d) / WORLD_LEN) + WOFF) % WORLDS.length;
@@ -1248,7 +1272,8 @@ export async function startGame(root, opts = {}) {
   const cards = el('div', 'sk-cards');
   const playBtn = el('button', 'sk-btn sk-green sk-big', 'يلا نجري');
   const bestLine = el('div', 'sk-perk'); 
-  const bottom = el('div', 'sk-bottom'); bottom.append(cName, editBtn, cPerk, cards, playBtn, bestLine);
+  const bonusBtn = el('button', 'sk-btn sk-blue', '🎁 جولة البونص');
+  const bottom = el('div', 'sk-bottom'); bottom.append(cName, editBtn, cPerk, cards, playBtn, bonusBtn, bestLine);
   menu.append(title, bottom); menu.append(menuTop, bank); menu.append(el('div', 'sk-credit', 'created by mahmoud Mohamed'));
 
   const pause = el('div', 'sk-layer sk-modal sk-hidden');
@@ -1258,8 +1283,8 @@ export async function startGame(root, opts = {}) {
   const overTitle = el('h2', '', 'يا نهار أسود!'); const overScore = el('div', 'sk-big-score', '٠'); const overLines = el('div', 'sk-line');
   const againBtn = el('button', 'sk-btn sk-green sk-big', 'العب تاني'); const menuBtn = el('button', 'sk-btn sk-blue', 'القائمة');
   over.append(overTitle, overScore, overLines, againBtn, menuBtn);
-  const bubble = el('div', 'sk-bubble'); const banner = el('div', 'sk-banner'); const flash = el('div', 'sk-flash'); const toast = el('div', 'sk-toast'); const hint = el('div', 'sk-hint', 'اسحب ← → للحارات، ↑ للقفز، ↓ للانزلاق');
-  root.append(hud, menu, pause, over, bubble, banner, flash, toast, hint);
+  const bubble = el('div', 'sk-bubble'); const banner = el('div', 'sk-banner'); const sceneEl = el('div', 'sk-scene'); const flash = el('div', 'sk-flash'); const toast = el('div', 'sk-toast'); const hint = el('div', 'sk-hint', 'اسحب ← → للحارات، ↑ للقفز، ↓ للانزلاق');
+  root.append(hud, menu, pause, over, bubble, banner, sceneEl, flash, toast, hint);
 
   let toastT = 0;
   function showToast(t) { toast.textContent = t; toast.classList.add('sk-on'); toastT = 2; }
@@ -1279,6 +1304,12 @@ export async function startGame(root, opts = {}) {
     lastBubble = now; const arr = Array.isArray(list) ? list : TEXT[list];
     bubble.textContent = pick(arr); bubble.classList.add('sk-on'); bubbleT = 1.7; if (voiceDef) speakPhrase(bubble.textContent, voiceDef);
   }
+  let sceneTO = null;
+  function showScene() {
+    sceneEl.innerHTML = '🎬 ' + pick(SCENE_LINES) + '<small>مشهد من فيلم سكة السلامة</small>';
+    sceneEl.classList.add('sk-on'); audio.play('world');
+    clearTimeout(sceneTO); sceneTO = setTimeout(() => sceneEl.classList.remove('sk-on'), 2400);
+  }
   function showBanner(W) {
     banner.innerHTML = `<b>${W.name}</b><span>${W.sub}</span>`; banner.classList.remove('sk-on'); void banner.offsetWidth; banner.classList.add('sk-on');
     flash.classList.remove('sk-on'); void flash.offsetWidth; flash.classList.add('sk-on');
@@ -1287,7 +1318,7 @@ export async function startGame(root, opts = {}) {
   // ---------- state ----------
   const S = {
     mode: 'menu', t: 0, dist: 0, speed: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, shield: 0,
-    hitT: 0, shake: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, charId: store.get('char', 'lembi'), best: Number(store.get('best', 0)), bank: Number(store.get('bank', 0)),
+    hitT: 0, shake: 0, mag: 0, mult: 0, jet: 0, rush: 0, luck: 0, hjump: 0, vends: 0, chaseMax: 0, bonusT: 0, nextSceneD: 420, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, charId: store.get('char', 'lembi'), best: Number(store.get('best', 0)), bank: Number(store.get('bank', 0)),
     unlocked: new Set((store.get('unlocked', 'lembi') || 'lembi').split(',')), world: 0, nextObsD: 0, nextCoinD: 0, nextBootD: 400, streak: 0,
     camPos: new THREE.Vector3(5.7, 1.9, -2.2), camLook: new THREE.Vector3(0, 1.0, -0.3), lookNow: new THREE.Vector3(0, 1, 0), dust: 0, firstRun: store.get('played', '0') !== '1',
   };
@@ -1297,8 +1328,8 @@ export async function startGame(root, opts = {}) {
   try { const pj = JSON.parse(store.get('profile', '{}')); if (pj && typeof pj === 'object') { profile.names = pj.names || {}; profile.looks = pj.looks || {}; profile.customs = Array.isArray(pj.customs) ? pj.customs : []; profile.phr = pj.phr && typeof pj.phr === 'object' ? pj.phr : {}; profile.voices = pj.voices && typeof pj.voices === 'object' ? pj.voices : {}; } } catch (e) { /* fresh */ }
   const saveProfile = () => store.set('profile', JSON.stringify(profile));
   // ---- meta progress: upgrades, hats, missions, streak, leaderboard ----
-  const meta = { up: {}, hats: { own: [], eq: {} }, m: { day: -1, list: [] }, streak: { n: 0, last: -1, claimed: -1 }, board: [], vib: 1, wk: { w: -1, prog: 0, claimed: false }, pname: '', friends: [] };
-  try { const mj = JSON.parse(store.get('meta', '{}')); if (mj && typeof mj === 'object') { if (mj.up) meta.up = mj.up; if (mj.hats) meta.hats = Object.assign(meta.hats, mj.hats); if (mj.m) meta.m = mj.m; if (mj.streak) meta.streak = mj.streak; if (Array.isArray(mj.board)) meta.board = mj.board; if (mj.vib === 0) meta.vib = 0; if (mj.wk) meta.wk = mj.wk; if (typeof mj.pname === 'string') meta.pname = mj.pname; if (Array.isArray(mj.friends)) meta.friends = mj.friends; } } catch (e) { /* fresh */ }
+  const meta = { up: {}, hats: { own: [], eq: {} }, m: { day: -1, list: [] }, streak: { n: 0, last: -1, claimed: -1 }, board: [], vib: 1, wk: { w: -1, prog: 0, claimed: false }, pname: '', friends: [], titles: [] };
+  try { const mj = JSON.parse(store.get('meta', '{}')); if (mj && typeof mj === 'object') { if (mj.up) meta.up = mj.up; if (mj.hats) meta.hats = Object.assign(meta.hats, mj.hats); if (mj.m) meta.m = mj.m; if (mj.streak) meta.streak = mj.streak; if (Array.isArray(mj.board)) meta.board = mj.board; if (Array.isArray(mj.titles)) meta.titles = mj.titles; if (mj.vib === 0) meta.vib = 0; if (mj.wk) meta.wk = mj.wk; if (typeof mj.pname === 'string') meta.pname = mj.pname; if (Array.isArray(mj.friends)) meta.friends = mj.friends; } } catch (e) { /* fresh */ }
   const saveMeta = () => store.set('meta', JSON.stringify(meta));
   const dayNum = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   const buzz = (ms) => { if (meta.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* ignore */ } } };
@@ -1387,15 +1418,17 @@ export async function startGame(root, opts = {}) {
   function makePow(type) {
     const g = new THREE.Group();
     if (type === 'boots') return makeBoots();
-    const col = { magnet: '#d62828', mult: '#22a559', jet: '#3b82f6', star: '#ffc400' }[type];
+    const col = { magnet: '#d62828', mult: '#22a559', jet: '#3b82f6', star: '#ffc400', luck: '#2ecc71', hjump: '#ff8c42' }[type];
     const orb = new THREE.Mesh(sph(0.5, 14, 10), new THREE.MeshToonMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, gradientMap: gradient, transparent: true, opacity: 0.55 })); orb.material.userData.own = true; g.add(orb);
     if (type === 'magnet') { const u = T(torus(0.24, 0.09, 6, 14, PI), '#d62828', 0, -0.05, 0); u.rotation.z = 0; g.add(u); g.add(T(box(0.18, 0.2, 0.18), '#e8e8e8', -0.24, -0.15, 0, false)); g.add(T(box(0.18, 0.2, 0.18), '#e8e8e8', 0.24, -0.15, 0, false)); }
     else if (type === 'mult') { const l = labelPlane('×٢', '#22a559', '#ffffff', 0.8, 0.5); l.position.z = -0.52; g.add(l); const l2 = labelPlane('×٢', '#22a559', '#ffffff', 0.8, 0.5); l2.position.z = 0.52; l2.rotation.y = PI; g.add(l2); }
     else if (type === 'jet') { g.add(T(cyl(0.11, 0.11, 0.5, 8), '#e8e8e8', -0.14, 0, 0, false), T(cyl(0.11, 0.11, 0.5, 8), '#e8e8e8', 0.14, 0, 0, false), T(cone(0.1, 0.2, 8), '#ff7a2a', -0.14, -0.33, 0, false), T(cone(0.1, 0.2, 8), '#ff7a2a', 0.14, -0.33, 0, false)); }
+    else if (type === 'luck') { [[-0.13, 0.13], [0.13, 0.13], [-0.13, -0.13], [0.13, -0.13]].forEach(([px, py]) => g.add(T(sph(0.15, 8, 6), '#7dffc4', px, py, -0.02, false, { emissive: '#1a8c4a' }))); g.add(T(cyl(0.04, 0.04, 0.3, 6), '#1a8c4a', 0.1, -0.24, 0, false)); }
+    else if (type === 'hjump') { for (let i = 0; i < 3; i++) { const t2 = T(torus(0.2 - i * 0.03, 0.045, 6, 12), '#ffd0a8', 0, -0.18 + i * 0.18, 0, false); t2.rotation.x = PI / 2; g.add(t2); } }
     else if (type === 'star') { const st = T(new THREE.OctahedronGeometry(0.28), '#fff1a0', 0, 0, 0, false, { emissive: '#ffb400' }); st.scale.set(1, 1, 0.5); st.geometry.userData.own = true; g.add(st); }
     return g;
   }
-  function pickPow() { const W = [['boots', 2], ['magnet', 2], ['mult', 2], ['jet', 1.4], ['star', 1.6]]; let r = Math.random() * 9; for (const [k, w] of W) { r -= w; if (r <= 0) return k; } return 'boots'; }
+  function pickPow() { const W = [['boots', 2], ['magnet', 2], ['mult', 2], ['jet', 1.4], ['star', 1.6], ['luck', 1.4], ['hjump', 1.4]]; let r = Math.random() * 11.8; for (const [k, w] of W) { r -= w; if (r <= 0) return k; } return 'boots'; }
   // free per-instance GPU resources (cached shared geometry/materials are left alone)
   function drop(g) {
     scene.remove(g);
@@ -1425,6 +1458,7 @@ export async function startGame(root, opts = {}) {
     scene.add(o.g); obstacles.push(o); return o;
   }
   function spawnRow() {
+    if (S.bonusT > 0) { const ln = Math.floor(S.nextObsD / 18) % 3; for (let i = 0; i < 7; i++) spawnCoin(LANES[ln], 0.7, S.nextObsD - i * 2.4); S.nextObsD += 18; return; }
     const free = Math.floor(Math.random() * 3), d = S.nextObsD; const used = [];
     const n = S.dist < 80 ? 1 : (S.rush > 0 ? 2 : (Math.random() < 0.5 ? 1 : 2));
     const lanes = [0, 1, 2].filter((l) => l !== free).sort(() => Math.random() - 0.5).slice(0, n);
@@ -1507,7 +1541,7 @@ export async function startGame(root, opts = {}) {
   function jump() {
     if (S.mode !== 'playing' || S.jet > 0) return;
     mp('jump', 1);
-    if (S.y <= 0.02 && S.hitT <= 0) { S.vy = charDef().perk === 'slide' ? 15.6 : 14; S.slide = 0; audio.play('jump'); emit(S.x, 0.1, 0, '#d8c9a8', 6, 1.4, 2, 0.5, 0.5, 6, S.speed * 0.8); say('jump'); }
+    if (S.y <= 0.02 && S.hitT <= 0) { S.vy = (charDef().perk === 'slide' ? 15.6 : 14) * (S.hjump > 0 ? 1.32 : 1); S.slide = 0; audio.play('jump'); emit(S.x, 0.1, 0, '#d8c9a8', 6, 1.4, 2, 0.5, 0.5, 6, S.speed * 0.8); say('jump'); }
   }
   function slide() {
     if (S.mode !== 'playing' || S.hitT > 0 || S.jet > 0) return;
@@ -1591,7 +1625,7 @@ export async function startGame(root, opts = {}) {
 
   function resetRun() {
     clearEntities();
-    Object.assign(S, { t: 0, phraseT: 4, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, nextVendD: 300, streak: 0, speed: 0, chase: 0 });
+    Object.assign(S, { t: 0, phraseT: 4, dist: 0, coins: 0, runCoins: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, inv: 0, boots: 0, mag: 0, mult: 0, jet: 0, rush: 0, combo: 0, comboT: 0, bonus: 0, maxCombo: 0, revived: false, banked: 0, nextRushD: 520, hitT: 0, shake: 0, nextObsD: 70, nextBootD: 420, nextVendD: 300, streak: 0, speed: 0, chase: 0, luck: 0, hjump: 0, vends: 0, chaseMax: 0, bonusT: 0, nextSceneD: 420 });
     hidePows();
     const perk = charDef().perk;
     S.shield = perk === 'shield' ? 1 : perk === 'shield2' ? 2 : 0;
@@ -1609,7 +1643,7 @@ export async function startGame(root, opts = {}) {
     hint.classList.toggle('sk-on', S.firstRun); if (S.firstRun) setTimeout(() => hint.classList.remove('sk-on'), 4500); S.firstRun = false; store.set('played', '1');
     setTimeout(() => say('start', true), 400);
   }
-  function toMenu() {
+  function toMenu() { refreshBonusBtn();
     clearInterval(rvTimer); show(reviveL, false); S.mode = 'menu'; clearEntities(); resetRun(); S.mode = 'menu'; ensureDaily(); try { updateDot(); } catch (e) { /* not ready */ }
     show(menu, true); show(over, false); show(pause, false); show(hud, false); bubble.classList.remove('sk-on'); renderCards(); setCharacter(S.charId);
   }
@@ -1645,15 +1679,41 @@ export async function startGame(root, opts = {}) {
   rvNo.addEventListener('click', () => { clearInterval(rvTimer); show(reviveL, false); finalOver(); });
   function finalOver() {
     const sc = scoreNow(); const rec = sc > S.best; if (rec) { S.best = sc; store.set('best', sc); }
+    const newT = TITLES.filter((t) => !meta.titles.includes(t.id) && t.test(S));
+    newT.forEach((t) => meta.titles.push(t.id));
     meta.board.push({ s: sc, c: charDef().name, d: dayNum(), m: Math.floor(S.dist) }); meta.board.sort((a, b) => b.s - a.s); meta.board = meta.board.slice(0, 5);
     mp('dist', Math.floor(S.dist), true); mp('coins', S.runCoins); ensureDaily(); meta.wk.prog += Math.floor(S.dist); saveMeta();
     audio.play('over'); show(hud, false); show(reviveL, false); clearInterval(rvTimer); lastShare = { sc, dist: Math.floor(S.dist), coins: S.runCoins, rec };
     overTitle.textContent = rec ? 'رقم جديد!' : pick(['يا نهار أسود!', 'خبطة!', 'الشارع غلبك']);
     overScore.textContent = AD(sc);
     overLines.innerHTML = `اللحاليح: ${AD(S.runCoins)} &nbsp;•&nbsp; المسافة: ${AD(S.dist)} متر<br>أعلى نتيجة: ${AD(S.best)}`;
+    if (newT.length) { overLines.innerHTML += '<br>' + newT.map((t) => `🏅 لقب جديد: <b>${t.name}</b>`).join(' • '); audio.play('world'); }
     show(over, true);
   }
   let lastShare = null;
+  const BONUS_CD = 6 * 3600 * 1000;
+  function startBonus() {
+    audio.init();
+    const last = +(store.get('bonusTs', '0'));
+    if (Date.now() - last < BONUS_CD) { showToast('البونص لسه بيتحمّل'); return; }
+    store.set('bonusTs', String(Date.now()));
+    startRun(); worldOv = 13; S.bonusT = 25; S.inv = 2;
+    segs.forEach((sg) => buildSegment(sg)); snapEnv(worldAt(55)); S.world = worldAt(55); audio.setWorld(WORLDS[S.world].amb); showBanner(WORLDS[S.world]);
+    popText('🎁 جولة البونص: ٢٥ ثانية لحاليح من غير عوائق!');
+    refreshBonusBtn();
+  }
+  function endBonus() {
+    S.bonusT = 0; worldOv = -1; S.mode = 'over'; bankNow();
+    const extra = S.runCoins; S.bank += extra; store.set('bank', S.bank);
+    popText('🎁 البونص ضاعف لحاليحك! +' + AD(extra)); audio.play('power'); buzz(60);
+    refreshBonusBtn(); finalOver();
+  }
+  function refreshBonusBtn() {
+    const left = BONUS_CD - (Date.now() - +(store.get('bonusTs', '0')));
+    bonusBtn.disabled = left > 0;
+    bonusBtn.textContent = left > 0 ? `🎁 البونص بعد ${AD(Math.ceil(left / 3600000))} ساعة` : '🎁 جولة البونص';
+  }
+  bonusBtn.addEventListener('click', startBonus);
   playBtn.addEventListener('click', startRun); againBtn.addEventListener('click', startRun);
   pauseBtn.addEventListener('click', () => { audio.init(); setPause(true); }); resumeBtn.addEventListener('click', () => setPause(false));
   quitBtn.addEventListener('click', () => { audio.play('click'); toMenu(); }); menuBtn.addEventListener('click', () => { audio.play('click'); toMenu(); });
@@ -1671,16 +1731,18 @@ export async function startGame(root, opts = {}) {
     else if (ty === 'magnet') { S.mag = d; say(['مغناطيس!', 'تعالوا يا لحاليح'], true); }
     else if (ty === 'mult') { S.mult = d; say(['لحاليح بالضعف!', 'كده نبقى أغنية'], true); }
     else if (ty === 'star') { S.inv = Math.max(S.inv, d); say(['مفيش حاجة تلمسني!', 'أنا حديد!'], true); }
+    else if (ty === 'luck') { S.luck = d; say(['الحظ معايا النهاردة!', 'يا بخت من فهم حالي'], true); }
+    else if (ty === 'hjump') { S.hjump = d; say(['رجليا زنبرك!', 'هطير فوق الكل!'], true); }
     else if (ty === 'jet') { S.jet = d; S.slide = 0; S.vy = 0; for (let i = 0; i < Math.floor(d * S.speed / 2.4); i++) spawnCoin(LANES[S.lane], 3.6, S.dist + 8 + i * 2.4); say(['طيارة يا باشا!', 'وصّلني السما'], true); }
     popText(POW[ty].icon + ' ' + POW[ty].name);
   }
   const powPills = {};
   const hudAttach = () => { Object.values(powPills).forEach((p2) => hudR.append(p2)); hud.append(comboEl); root.append(popEl); };
-  Object.keys(POW).filter((k) => k !== 'boots').concat(['rush']).forEach((k) => { const pl = el('div', 'sk-pill sk-pow', (k === 'rush' ? '🚦' : POW[k].icon) + ' <span></span>'); pl.style.display = 'none'; powPills[k] = pl; });
+  Object.keys(POW).filter((k) => k !== 'boots').concat(['rush', 'bonus']).forEach((k) => { const pl = el('div', 'sk-pill sk-pow', (k === 'rush' ? '🚦' : k === 'bonus' ? '🎁' : POW[k].icon) + ' <span></span>'); pl.style.display = 'none'; powPills[k] = pl; });
   hudAttach();
   function hidePows() { Object.values(powPills).forEach((p2) => { p2.style.display = 'none'; }); }
   function updatePows() {
-    const vals = { magnet: S.mag, mult: S.mult, jet: S.jet, star: S.inv > 2 ? S.inv : 0, rush: S.rush };
+    const vals = { magnet: S.mag, mult: S.mult, jet: S.jet, star: S.inv > 2 ? S.inv : 0, rush: S.rush, luck: S.luck, hjump: S.hjump, bonus: S.bonusT };
     for (const k in powPills) { const v = vals[k] || 0; const pl = powPills[k]; const on = v > 0 && S.mode !== 'menu'; if (on) { pl.style.display = ''; pl.lastChild.textContent = AD(Math.ceil(v)); } else if (pl.style.display !== 'none') pl.style.display = 'none'; }
     const ct = S.combo >= 3 && S.mode === 'playing' ? `🔥 كومبو ×${AD(S.combo)}` : ''; if (comboEl.textContent !== ct) comboEl.textContent = ct;
   }
@@ -1713,6 +1775,7 @@ export async function startGame(root, opts = {}) {
     if (S.boots > 0) { S.boots -= dt; if (S.boots <= 0) { S.boots = 0; } }
     if (S.mode === 'playing') {
       if (S.mag > 0) S.mag = Math.max(0, S.mag - dt); if (S.mult > 0) S.mult = Math.max(0, S.mult - dt);
+      if (S.luck > 0) S.luck = Math.max(0, S.luck - dt); if (S.hjump > 0) S.hjump = Math.max(0, S.hjump - dt);
       if (S.comboT > 0) { S.comboT -= dt; if (S.comboT <= 0) S.combo = 0; }
       if (S.rush > 0) { S.rush -= dt; if (S.rush <= 0) { S.rush = 0; S.bonus += 100; popText('عدّيت الزحمة! +١٠٠'); audio.play('power'); } }
       else if (S.dist >= S.nextRushD && S.jet <= 0 && S.dist > 100) { S.rush = 14; S.nextRushD = S.dist + rnd(750, 950); showBanner({ name: 'ساعة الزحمة!', sub: 'لحاليح ×٢ والشارع زحمة' }); audio.play('world'); buzz(60); }
@@ -1777,13 +1840,15 @@ export async function startGame(root, opts = {}) {
         } else { gameOver(); }
       }
     }
+    if (S.mode === 'playing' && S.dist >= S.nextSceneD) { S.nextSceneD = S.dist + rnd(550, 800); showScene(); }
+    if (S.mode === 'playing' && S.bonusT > 0) { S.bonusT -= dt; if (S.bonusT <= 0) endBonus(); }
     // vendors: touch for a reward
     for (let i = vendors.length - 1; i >= 0; i--) {
       const v = vendors[i], z = S.dist - v.d;
       v.g.position.set(v.x, Math.abs(Math.sin(S.t * 6 + v.d)) * 0.05, z);
       if (S.mode === 'playing' && Math.abs(v.x - S.x) < 1.1 && Math.abs(z) < 1.3 && S.y < 1.6) {
-        const gain = 25 + Math.floor(S.combo / 2);
-        S.runCoins += gain; bumpCombo(2); popText(VENDORS[v.type].phrase + ' +' + AD(gain)); audio.play('power'); buzz(40);
+        const gain = (25 + Math.floor(S.combo / 2)) * (S.luck > 0 ? 2 : 1);
+        S.runCoins += gain; S.vends++; bumpCombo(2); popText(VENDORS[v.type].phrase + ' +' + AD(gain)); audio.play('power'); buzz(40);
         emit(v.x, 1.2, z, '#ffd23f', 16, 3, 5, 0.5, 0.9, 8); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.9; }
         coinV.textContent = AD(S.runCoins); drop(v.g); vendors.splice(i, 1); continue;
       }
@@ -1800,6 +1865,7 @@ export async function startGame(root, opts = {}) {
         chaser.g.position.set(chaser.g.position.x + (S.x * 0.7 - chaser.g.position.x) * Math.min(1, dt * 3), Math.abs(Math.sin(chaser.t * 13)) * 0.12, cz);
         const sw = Math.sin(chaser.t * 13) * 0.9;
         chaser.wl[0].rotation.x = sw; chaser.wl[1].rotation.x = -sw; chaser.ra.rotation.x = -2.4 + Math.sin(chaser.t * 13) * 0.35;
+        S.chaseMax = Math.max(S.chaseMax, S.chase);
         if (S.chase > 0.55 && !chaser.warn1) { chaser.warn1 = 1; popText('حاسب! اللي وراك بيقرب!'); buzz(90); }
         if (S.chase > 0.82 && !chaser.warn2) { chaser.warn2 = 1; popText('اجرييي! هيمسكك!'); say('near', true); buzz(150); }
         if (S.chase < 0.3) { chaser.warn1 = 0; chaser.warn2 = 0; }
@@ -1813,7 +1879,7 @@ export async function startGame(root, opts = {}) {
       c.g.position.set(c.x, c.y + Math.sin(S.t * 5 + c.d) * 0.06, S.dist - c.d); c.g.rotation.y = S.t * 4 + c.d;
       const dx = c.x - S.x, dy = c.y - (S.y + 0.9), dz = S.dist - c.d;
       if (S.mode === 'playing' && dx * dx + dy * dy * 0.5 + dz * dz < (magnet ? 1.4 : 1.1)) {
-        const cv = (S.mult > 0 ? 2 : 1) * (S.rush > 0 ? 2 : 1); S.runCoins += cv; S.streak++; bumpCombo(1); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.9; } S.bonus += Math.floor(S.combo / 3); audio.play('coin'); emit(c.x, c.y, dz, '#ffe14d', 7, 2.2, 4, 0.35, 0.5, 8);
+        const cv = (S.mult > 0 ? 2 : 1) * (S.rush > 0 ? 2 : 1) * (S.luck > 0 ? 2 : 1); S.runCoins += cv; S.streak++; bumpCombo(1); if (rig && rig.k7) { rig.hint = 'happy'; rig.hintT = 0.9; } S.bonus += Math.floor(S.combo / 3); audio.play('coin'); emit(c.x, c.y, dz, '#ffe14d', 7, 2.2, 4, 0.35, 0.5, 8);
         drop(c.g); coinsE.splice(i, 1); coinV.textContent = AD(S.runCoins);
         if (S.streak % 12 === 0) say('coin'); continue;
       }
@@ -2263,6 +2329,13 @@ export async function startGame(root, opts = {}) {
       const cb = el('button', 'sk-btn sk-blue sk-sm', 'ضيف صاحبي'); cb.addEventListener('click', () => { const f = decodeCode(ci.value); if (!f) { showToast('الكود ده مش مظبوط'); return; } const i = meta.friends.findIndex((x) => x.n === f.n); if (i >= 0) { if (f.s > meta.friends[i].s) meta.friends[i] = f; } else if (meta.friends.length < 20) meta.friends.push(f); saveMeta(); showToast('اتضاف ' + f.n); renderHub(); });
       hubSheet.append(el('label', 'sk-t', 'كود صاحبك'), ci, cb);
       const my = el('button', 'sk-btn sk-green sk-sm', '📋 انسخ كودي وابعته لصحابك'); my.addEventListener('click', () => { copyText(makeCode()); showToast('الكود اتنسخ'); }); hubSheet.append(my);
+      hubSheet.append(el('label', 'sk-t', 'الألقاب'));
+      TITLES.forEach((t) => {
+        const got = meta.titles.includes(t.id);
+        const row = el('div', 'sk-rowc'); row.style.opacity = got ? '1' : '0.55';
+        row.append(el('div', '', `${got ? t.icon : '🔒'} ${t.name}<small>${t.desc}</small>`), el('button', 'sk-chip' + (got ? ' sk-on' : ''), got ? 'اتحقق ✓' : 'لسه'));
+        hubSheet.append(row);
+      });
       hubSheet.append(el('small', '', 'مفيش سيرفر. الترتيب بيتحدّث لما كل صاحب يبعتلك كود جديد بعد جري أحسن. الكود ممكن يتغيّر باليد، فالترتيب للمرح بين الأصحاب مش مسابقة رسمية.'));
     }
     const done = el('button', 'sk-btn sk-green sk-sm', 'تمام'); done.addEventListener('click', () => { audio.play('click'); show(hub, false); }); hubSheet.append(done);
