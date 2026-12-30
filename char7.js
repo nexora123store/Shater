@@ -1,5 +1,6 @@
 // Character v7: smooth skinned body, fitted clothes, fabrics, hair locks, face expressions, hats.
 // Used for custom characters. Hats and head covers are also used by the preset characters.
+import { RUN } from './mocap.js';
 import * as THREE from './three.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -692,6 +693,10 @@ export function animateV7(rig, fac, mode, style, dt) {
     Object.assign(tg, { thL: 1.5, knL: -0.12, thR: 1.35, knR: -0.4, shL: 1.2, shR: 1.1, elL: 0.7, elR: 0.8, lean: 0.0, twist: 0, bob: 0, hx: 0.3, armOut: 0.3 });
   } else {
     Object.assign(tg, { thL: 0.6, knL: -0.5, thR: -0.5, knR: -0.4, shL: 2.4, shR: 2.2, elL: 0.3, elR: 0.5, lean: 0.1, twist: 0.3, bob: 0, hx: -0.2, armOut: 0.5 });
+  }
+  if (mode === 'run') { // recorded motion capture replaces the hand-made run cycle
+    const u = (((ph / (2 * PI)) % 1) + 1) % 1 * 32, a = u | 0, f = u - a;
+    for (const n in RUN) tg[n] = RUN[n][a % 32] * (1 - f) + RUN[n][(a + 1) % 32] * f;
   }
   const k = snap || !rig.init ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * (mode === 'run' ? 34 : 16)), c = rig.cur;
   for (const n in tg) c[n] = c[n] === undefined ? tg[n] : c[n] + (tg[n] - c[n]) * k;
