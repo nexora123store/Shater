@@ -12,6 +12,60 @@ import { WORLDS, WORLD_LEN, CHARACTERS, OBSTACLE_META, TEXT, SIGN_TEXTS, SHOP_TE
 import { worldExtras } from './worlds.js';
 
 const PI = Math.PI;
+// ===== VFX stages (mockups only): 0 = original look, 1 = PBR materials + env light + soft shadows, 2 = + dynamic reflections =====
+const VFX = (() => { try { const q = new URLSearchParams(location.search).get('vfx'); const v = q === null ? 1 : parseInt(q, 10); return isNaN(v) ? 1 : Math.max(0, Math.min(2, v)); } catch (e) { return 1; } })();
+const REFL = [];
+// Sobel normal map from any canvas: no extra files, works offline
+function normalMapFromCanvas(src, strength, repX, repY) {
+  const w = src.width, h = src.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, w, h).data;
+  const out = x.createImageData(w, h), o = out.data;
+  const lum = (i) => (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const i = (y * w + xx) * 4;
+    const xl = xx > 0 ? xx - 1 : xx, xr = xx < w - 1 ? xx + 1 : xx;
+    const yu = y > 0 ? y - 1 : y, yd = y < h - 1 ? y + 1 : y;
+    const gx = lum((y * w + xr) * 4) - lum((y * w + xl) * 4);
+    const gy = lum((yd * w + xx) * 4) - lum((yu * w + xx) * 4);
+    const nx = -gx * strength, ny = -gy * strength, nz = 1;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    o[i] = (nx / l * 0.5 + 0.5) * 255; o[i + 1] = (ny / l * 0.5 + 0.5) * 255; o[i + 2] = (nz / l * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  }
+  x.putImageData(out, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (repX !== undefined) t.repeat.set(repX, repY);
+  t.anisotropy = 4;
+  return t;
+}
+function imageToCanvas(img, maxW) {
+  const iw = img.width || 256, ih = img.height || iw;
+  const w = Math.min(maxW || 256, iw), h = Math.max(1, Math.round(w * ih / iw));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  return c;
+}
+// metallic flake normal map for clearcoat paint
+const flakeMap = (() => { let t = null; return () => {
+  if (t) return t;
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), im = x.createImageData(N, N), d = im.data;
+  let s = 20260101;
+  for (let i = 0; i < N * N; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const nx = (s / 0x7fffffff - 0.5) * 1.6;
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const ny = (s / 0x7fffffff - 0.5) * 1.6;
+    const l = Math.hypot(nx, ny, 1);
+    d[i * 4] = (nx / l * 0.5 + 0.5) * 255; d[i * 4 + 1] = (ny / l * 0.5 + 0.5) * 255; d[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; d[i * 4 + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 8);
+  return t;
+}; })();
+const noRandom = (fn) => { const r = Math.random; Math.random = () => 0.5; try { return fn(); } finally { Math.random = r; } };
 const SVG = (d) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="#fff">${d}</svg>`;
 const SPK_ON = SVG('<path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M15 8.5a5 5 0 010 7M17.5 6a8.5 8.5 0 010 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>');
 const SPK_OFF = SVG('<path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>');
@@ -189,9 +243,21 @@ const gradient = (() => {
 })();
 const matCache = new Map();
 function toonMat(color, extra) {
-  const key = color + (extra ? JSON.stringify(extra) : '');
+  const key = 'v' + VFX + '|' + color + (extra ? JSON.stringify(extra) : '');
   let m = matCache.get(key);
-  if (!m) { m = new THREE.MeshToonMaterial(Object.assign({ color: new THREE.Color(color), gradientMap: gradient }, extra || {})); matCache.set(key, m); }
+  if (!m) {
+    if (VFX >= 1) {
+      const o = Object.assign({ color: new THREE.Color(color) }, extra || {});
+      delete o.gradientMap;
+      if (o.roughness === undefined) o.roughness = 0.8;
+      if (o.metalness === undefined) o.metalness = 0.05;
+      if (o.envMapIntensity === undefined) o.envMapIntensity = 0.5;
+      m = new THREE.MeshStandardMaterial(o);
+    } else {
+      m = new THREE.MeshToonMaterial(Object.assign({ color: new THREE.Color(color), gradientMap: gradient }, extra || {}));
+    }
+    matCache.set(key, m);
+  }
   return m;
 }
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1a1022, side: THREE.BackSide });
@@ -457,7 +523,11 @@ function kSkin(def) {
 }
 const kBMat = (col) => K.bMats[col] || (K.bMats[col] = new THREE.MeshToonMaterial({ map: K.tB, color: new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.45), gradientMap: gradient }));
 function kCar(name, tint, len) {
-  const c = K.cars[name], o = c.scene.clone(true), sc = len / c.d, mat = new THREE.MeshToonMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), gradientMap: gradient });
+  const c = K.cars[name], o = c.scene.clone(true), sc = len / c.d;
+  const mat = VFX >= 1
+    ? new THREE.MeshPhysicalMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), roughness: 0.3, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.06, clearcoatNormalMap: flakeMap(), clearcoatNormalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 1.25 })
+    : new THREE.MeshToonMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), gradientMap: gradient });
+  if (VFX >= 2) REFL.push(mat);
   mat.userData.own = true; o.traverse((m) => { if (m.isMesh) m.material = mat; }); o.scale.setScalar(sc); o.rotation.y = PI;
   const g = new THREE.Group(); g.add(o); return { g, w: c.w * sc, h: c.h * sc, d: len };
 }
@@ -860,6 +930,7 @@ export async function startGame(root, opts = {}) {
     return null;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  if (VFX >= 1) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; renderer.outputColorSpace = THREE.SRGBColorSpace; }
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#ffd', 20, 110);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
@@ -869,17 +940,19 @@ export async function startGame(root, opts = {}) {
 
   // ---------- quality ----------
   const QS = {
-    high: { pr: 1.5, shadow: 1024, outline: true, detail: 1, grade: true },
-    med: { pr: 1.0, shadow: 0, outline: true, detail: 0.6, grade: true },
+    high: { pr: 1.5, shadow: VFX >= 1 ? 2048 : 1024, outline: true, detail: 1, grade: true },
+    med: { pr: 1.0, shadow: VFX >= 1 ? 1024 : 0, outline: true, detail: 0.6, grade: true },
     low: { pr: 0.85, shadow: 0, outline: false, detail: 0.2, grade: false },
   };
   const mobileUA = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
   const autoQ = !mobileUA ? 'high' : ((navigator.deviceMemory || 4) >= 8 && (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : (navigator.deviceMemory || 4) >= 3 ? 'med' : 'low');
   let qName = store.get('quality', autoQ); if (!QS[qName]) qName = autoQ;
   let QC = QS[qName];
-  dir.shadow.camera.left = -15; dir.shadow.camera.right = 15; dir.shadow.camera.top = 24; dir.shadow.camera.bottom = -24; dir.shadow.camera.near = 1; dir.shadow.camera.far = 70;
-  dir.shadow.bias = -0.0006; dir.shadow.normalBias = 0.04;
+  dir.shadow.camera.left = -20; dir.shadow.camera.right = 20; dir.shadow.camera.top = 30; dir.shadow.camera.bottom = -30; dir.shadow.camera.near = 1; dir.shadow.camera.far = 95;
+  dir.shadow.camera.updateProjectionMatrix();
+  dir.shadow.bias = -0.0004; dir.shadow.normalBias = 0.03;
   dir.position.set(-8, 16, -4); dir.target.position.set(0, 0, -10); scene.add(dir.target);
+  if (VFX >= 1) { dir.position.set(13, 15, 5); dir.target.position.set(-1, 0, -11); dir.target.updateMatrixWorld(); }
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const vig = document.createElement('div'); vig.className = 'sk-vig'; root.appendChild(vig);
   let blob = null;
@@ -939,6 +1012,7 @@ export async function startGame(root, opts = {}) {
     ['skyTop', 'skyBot', 'fog', 'sun', 'hemiSky', 'hemiGround', 'dirColor'].forEach((k) => env[k].set(W[k]));
     ['fogNear', 'fogFar', 'hemiI', 'dirI', 'sunY'].forEach((k) => { env[k] = W[k]; });
     env.stars = W.stars; envWorld = w;
+    buildEnvRT(W);
   }
   function lerpEnv(dt) {
     const W = WORLDS[envWorld], k = 1 - Math.exp(-dt * 1.4);
@@ -947,17 +1021,72 @@ export async function startGame(root, opts = {}) {
     env.stars += (W.stars - env.stars) * k;
     skyMat.uniforms.top.value.copy(env.skyTop); skyMat.uniforms.bot.value.copy(env.skyBot);
     scene.fog.color.copy(env.fog); scene.fog.near = env.fogNear; scene.fog.far = env.fogFar;
-    hemi.color.copy(env.hemiSky); hemi.groundColor.copy(env.hemiGround); hemi.intensity = env.hemiI;
-    dir.color.copy(env.dirColor); dir.intensity = env.dirI;
+    hemi.color.copy(env.hemiSky); hemi.groundColor.copy(env.hemiGround); hemi.intensity = env.hemiI * (VFX >= 1 ? 0.72 : 1);
+    dir.color.copy(env.dirColor); dir.intensity = env.dirI * (VFX >= 1 ? 1.28 : 1);
     sunDisc.material.color.copy(env.sun); sunDisc.position.y = env.sunY * 2;
     stars.material.opacity = env.stars;
     cloudMat.color.copy(env.skyBot).lerp(C('#ffffff'), 0.5); cloudMat.opacity = 0.8 - env.stars * 0.55; clouds.rotation.y += dt * 0.004;
     sunGlow.material.color.copy(env.sun); sunGlow.position.copy(sunDisc.position); sunGlow.material.opacity = 0.55;
   }
+  // ---------- image-based lighting: generated equirect environment -> PMREM (no download, follows the world palette) ----------
+  const pmrem = VFX >= 1 ? noRandom(() => new THREE.PMREMGenerator(renderer)) : null;
+  if (pmrem) noRandom(() => pmrem.compileEquirectangularShader());
+  let envRT = null;
+  function buildEnvRT(W) {
+    if (!pmrem) return;
+    noRandom(() => {
+    const cw = 512, chh = 256;
+    const c = document.createElement('canvas'); c.width = cw; c.height = chh;
+    const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, chh);
+    gr.addColorStop(0, W.skyTop); gr.addColorStop(0.40, W.skyBot); gr.addColorStop(0.50, W.fog);
+    gr.addColorStop(0.56, W.hemiGround); gr.addColorStop(1, W.hemiGround);
+    x.fillStyle = gr; x.fillRect(0, 0, cw, chh);
+    const sy = chh * Math.max(0.06, Math.min(0.46, 0.5 - (W.sunY || 16) / 140));
+    x.globalCompositeOperation = 'lighter';
+    const rg = x.createRadialGradient(cw * 0.5, sy, 0, cw * 0.5, sy, chh * 0.42);
+    rg.addColorStop(0, W.sun); rg.addColorStop(0.18, W.sun); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, cw, chh);
+    x.globalCompositeOperation = 'source-over';
+    if (W.stars > 0.4) {
+      x.fillStyle = 'rgba(255,255,255,0.8)';
+      let s = 987654321;
+      for (let i = 0; i < 260; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; const px = s % cw; const py = (s >> 9) % Math.round(chh * 0.44); x.fillRect(px, py, 1.5, 1.5); }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const rt = pmrem.fromEquirectangular(tex);
+    tex.dispose();
+    if (envRT) envRT.dispose();
+    envRT = rt; scene.environment = rt.texture;
+    });
+  }
+  // ---------- dynamic reflections: two cube cameras ping-pong so a material never samples the target being rendered ----------
+  let cubeRTa = null, cubeRTb = null, cubeCamA = null, cubeCamB = null, cubeUseA = true, cubeTick = 0;
+  if (VFX >= 2) noRandom(() => {
+    cubeRTa = new THREE.WebGLCubeRenderTarget(128); cubeRTb = new THREE.WebGLCubeRenderTarget(128);
+    cubeCamA = new THREE.CubeCamera(0.4, 150, cubeRTa); cubeCamB = new THREE.CubeCamera(0.4, 150, cubeRTb);
+    scene.add(cubeCamA); scene.add(cubeCamB);
+  });
+  function updateReflections() {
+    if (VFX < 2 || !cubeCamA) return;
+    const every = qName === 'high' ? 8 : 20;
+    if (cubeTick !== 0 && (cubeTick % every) !== 0) { cubeTick++; return; }
+    cubeTick++;
+    const cam = cubeUseA ? cubeCamB : cubeCamA;
+    cam.position.set(camera.position.x * 0.6, 1.5, -2.5);
+    cam.update(renderer, scene);
+    const rt = cubeUseA ? cubeRTb : cubeRTa;
+    for (let i = 0; i < REFL.length; i++) REFL[i].envMap = rt.texture;
+    cubeUseA = !cubeUseA;
+  }
   snapEnv(0);
 
   // ---------- facade textures & materials ----------
   const facadeBase = {};
+  const facadeCanvas = {};
+  const facadeNrmCache = {};
   function facadeTex(style, lit, emissive) {
     const key = style + lit + emissive;
     if (facadeBase[key]) return facadeBase[key];
@@ -987,27 +1116,58 @@ export async function startGame(root, opts = {}) {
     else if (style === 'modern') { if (!emissive) { x.fillStyle = '#dcdcdc'; x.fillRect(0, 104, 128, 24); } win(16, 28, 96, 56, false, false); }
     else { if (!emissive) { x.fillStyle = '#c8c8d8'; x.fillRect(0, 108, 128, 20); } win(14, 28, 44, 62, false, lit); win(70, 28, 44, 62, false, false); if (emissive) { x.fillStyle = '#ffd35a'; x.fillRect(70, 28, 44, 62); x.globalCompositeOperation = 'destination-out'; } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    facadeCanvas[key] = c;
     return (facadeBase[key] = t);
   }
   const facadeMats = {}, facadeOrder = [];
+  function facadeNormal(style, lit, emissive, cols, floors) {
+    const k = style + lit + emissive;
+    if (!facadeCanvas[k]) return null;
+    const ck = k + '|' + cols + 'x' + floors;
+    if (facadeNrmCache[ck]) return facadeNrmCache[ck];
+    return (facadeNrmCache[ck] = normalMapFromCanvas(facadeCanvas[k], 2.4, cols, floors));
+  }
   function facadeMat(W, color, floors, cols) {
-    const key = `${W.id}|${color}|${floors}|${cols}`;
+    const key = 'v' + VFX + '|' + `${W.id}|${color}|${floors}|${cols}`;
     if (facadeMats[key]) return facadeMats[key];
     const map = facadeTex(W.style, W.lit, false).clone(); map.repeat.set(cols, floors); map.needsUpdate = true;
-    const opt = { color: new THREE.Color(color), map, gradientMap: gradient };
-    if (W.lit) { const em = facadeTex(W.style, true, true).clone(); em.repeat.set(cols, floors); em.needsUpdate = true; opt.emissiveMap = em; opt.emissive = new THREE.Color('#ffffff'); opt.emissiveIntensity = 0.95; }
+    const opt = VFX >= 1
+      ? { color: new THREE.Color(color), map, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.5 }
+      : { color: new THREE.Color(color), map, gradientMap: gradient };
+    if (VFX >= 1) { const nrm = facadeNormal(W.style, W.lit, false, cols, floors); if (nrm) { opt.normalMap = nrm; opt.normalScale = new THREE.Vector2(0.65, 0.65); } }
+    if (W.lit) { const em = facadeTex(W.style, true, true).clone(); em.repeat.set(cols, floors); em.needsUpdate = true; opt.emissiveMap = em; opt.emissive = new THREE.Color('#ffffff'); opt.emissiveIntensity = VFX >= 1 ? 1.15 : 0.95; }
     facadeOrder.push(key);
     while (facadeOrder.length > 40) { const ok = facadeOrder.shift(), om = facadeMats[ok]; delete facadeMats[ok]; if (om) { if (om.map) om.map.dispose(); if (om.emissiveMap) om.emissiveMap.dispose(); om.dispose(); } }
-    return (facadeMats[key] = new THREE.MeshToonMaterial(opt));
+    return (facadeMats[key] = VFX >= 1 ? new THREE.MeshStandardMaterial(opt) : new THREE.MeshToonMaterial(opt));
   }
 
   // ---------- real textures (Poly Haven CC0) for road and pavement ----------
   const texLoader = new THREE.TextureLoader();
-  const loadTex = (url, rx, ry) => { const t = texLoader.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const roadTex = loadTex(TEX.road, 1.5, SEG / 4), walkTex = loadTex(TEX.walk, 1.2, SEG / 3);
+  const loadTex = (url, rx, ry, onLoad) => { const t = texLoader.load(url, (tt) => { if (onLoad) onLoad(tt); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
   const texMats = new Map();
-  function texMat(color, tex, mult) { const k = color + tex.uuid; let m = texMats.get(k); if (!m) { m = new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(mult), map: tex, gradientMap: gradient }); texMats.set(k, m); } return m; }
-  const texMesh = (geo, color, tex, mult, x, y, z) => { const m = new THREE.Mesh(geo, texMat(color, tex, mult)); m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true; return m; };
+  let roadNrm = null, walkNrm = null;
+  function refreshTexNormals() { texMats.forEach((m) => { if (!m.userData || !m.userData.nrmKind) return; const n = m.userData.nrmKind === 'road' ? roadNrm : walkNrm; if (!n) return; m.normalMap = n; m.normalScale.set(0.8, 0.8); m.needsUpdate = true; }); }
+  const roadTex = loadTex(TEX.road, 1.5, SEG / 4, (t) => { if (VFX >= 1 && t.image) { roadNrm = normalMapFromCanvas(imageToCanvas(t.image, 256), 2.6, t.repeat.x, t.repeat.y); refreshTexNormals(); } });
+  const walkTex = loadTex(TEX.walk, 1.2, SEG / 3, (t) => { if (VFX >= 1 && t.image) { walkNrm = normalMapFromCanvas(imageToCanvas(t.image, 256), 2.2, t.repeat.x, t.repeat.y); refreshTexNormals(); } });
+  function texMat(color, tex, mult, wet) {
+    const k = 'v' + VFX + '|' + color + '|' + tex.uuid + (wet ? '|w' : '');
+    let m = texMats.get(k);
+    if (!m) {
+      if (VFX >= 1) {
+        m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(mult), map: tex, roughness: wet ? 0.72 : 0.92, metalness: wet ? 0.18 : 0.03, envMapIntensity: wet ? 0.45 : 0.55 });
+        m.userData.nrmKind = tex === roadTex ? 'road' : (tex === walkTex ? 'walk' : null);
+        m.userData.ground = true;
+        const n0 = m.userData.nrmKind === 'road' ? roadNrm : walkNrm;
+        if (n0) { m.normalMap = n0; m.normalScale.set(0.8, 0.8); }
+        if (wet && cubeRTa) { m.envMap = cubeRTa.texture; REFL.push(m); }
+      } else {
+        m = new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(mult), map: tex, gradientMap: gradient });
+      }
+      texMats.set(k, m);
+    }
+    return m;
+  }
+  const texMesh = (geo, color, tex, mult, x, y, z, wet) => { const m = new THREE.Mesh(geo, texMat(color, tex, mult, wet)); m.position.set(x, y, z); m.castShadow = false; m.receiveShadow = true; return m; };
 
   H8 = { THREE, T, box, cyl, sph, cone, torus, add, rnd, pick, PI, labelPlane, detail: () => QC.detail };
   // ---------- street life NPCs (visual) ----------
@@ -1119,7 +1279,7 @@ export async function startGame(root, opts = {}) {
       const mg = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
       if (!mg) { geos.forEach((gg) => { const m = new THREE.Mesh(gg, mat); g.add(m); seg.merged.push(m); }); return; }
       if (geos.length > 1) geos.forEach((gg) => gg.dispose());
-      const m = new THREE.Mesh(mg, mat); m.receiveShadow = true; g.add(m); seg.merged.push(m);
+      const m = new THREE.Mesh(mg, mat); m.receiveShadow = true; m.castShadow = !(mat.userData && mat.userData.ground); g.add(m); seg.merged.push(m);
     });
   }
   function details(g, W, s, z, d, w, fl, cols) {
@@ -1173,7 +1333,7 @@ export async function startGame(root, opts = {}) {
     const W = WORLDS[worldAt(seg.d)];
     seg.world = worldAt(seg.d);
     const g = seg.g; g.clear();
-    add(g, texMesh(box(7, 0.1, SEG), W.road, roadTex, 1.9, 0, -0.05, 0), T(box(120, 0.2, SEG), W.sidewalk, 0, -0.2, 0, false));
+    add(g, texMesh(box(7, 0.1, SEG), W.road, roadTex, 1.9, 0, -0.05, 0, !!W.lit), T(box(120, 0.2, SEG), W.sidewalk, 0, -0.2, 0, false));
     [-1, 1].forEach((s) => {
       g.add(texMesh(box(3.0, 0.22, SEG), W.sidewalk, walkTex, 2.1, s * 5.0, 0.11, 0), T(box(0.3, 0.28, SEG), W.curb, s * 3.65, 0.14, 0, false));
     });
@@ -1414,6 +1574,7 @@ export async function startGame(root, opts = {}) {
     S.charId = id; store.set('char', id);
     if (rig) { playerHolder.remove(rig.root); killRig(rig); }
     rig = buildCharacter(charDef()); playerHolder.add(rig.root);
+    if (VFX >= 1 && SHADOW_ON) rig.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   }
 
   // entities
@@ -2433,6 +2594,7 @@ export async function startGame(root, opts = {}) {
     if (glLost) { requestAnimationFrame(frame); return; }
     if (S.mode === 'playing' && raw < 0.5) { slowAcc = slowAcc * 0.97 + raw * 0.03; slowT += raw; if (slowT > 1.8 && slowAcc > 1 / 28) { slowT = -4; slowAcc = 1 / 40; degrade(); } }
     step(dt);
+    updateReflections();
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
@@ -2454,7 +2616,7 @@ export async function startGame(root, opts = {}) {
     S, startRun, setPause, jump, slide, setLane, chooseChar, toMenu, openEditor, profile, activatePow, meta, gameOver, showRevive, finalOver, popText, camera, renderer, scene, THREE,
     setQuality(q) { applyQuality(q, true); },
     info() { return JSON.stringify(renderer.info.render); },
-    advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); renderer.render(scene, camera); },
+    advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); updateReflections(); renderer.render(scene, camera); },
     bot(sec) {
       const n = Math.round(sec * 30);
       for (let i = 0; i < n && S.mode === 'playing'; i++) {
