@@ -1,4 +1,6 @@
 import * as THREE from './three.js';
+import { loadHDR } from './hdr.js';
+import { createFX, rim } from './fx.js';
 import { FONT_B64 } from './font.js';
 import { createAudio } from './audio.js';
 import { mergeGeometries } from './geomutils.js';
@@ -13,7 +15,7 @@ import { worldExtras } from './worlds.js';
 
 const PI = Math.PI;
 // ===== VFX stages (mockups only): 0 = original look, 1 = PBR materials + env light + soft shadows, 2 = + dynamic reflections =====
-const VFX = (() => { try { const q = new URLSearchParams(location.search).get('vfx'); const v = q === null ? 1 : parseInt(q, 10); return isNaN(v) ? 1 : Math.max(0, Math.min(2, v)); } catch (e) { return 1; } })();
+const VFX = (() => { try { const q = new URLSearchParams(location.search).get('vfx'); const v = q === null ? (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 1 : 2) : parseInt(q, 10); return isNaN(v) ? 1 : Math.max(0, Math.min(2, v)); } catch (e) { return 1; } })();
 const REFL = [];
 // Sobel normal map from any canvas: no extra files, works offline
 function normalMapFromCanvas(src, strength, repX, repY) {
@@ -522,13 +524,23 @@ function kSkin(def) {
   return (K.skinCache[key] = t);
 }
 const kBMat = (col) => K.bMats[col] || (K.bMats[col] = new THREE.MeshToonMaterial({ map: K.tB, color: new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.45), gradientMap: gradient }));
+let realCar = null; // photoreal car model (Khronos CarConcept), loaded in the background
+new GLTFLoader().load('./realcar.glb', (gl) => {
+  gl.scene.traverse((m) => { if (!m.isMesh) return; m.castShadow = true; const t = m.material; if (t.transmission) { t.transmission = 0; t.transparent = true; t.opacity = 0.45; } });
+  realCar = gl.scene;
+}, undefined, (e) => console.warn(e));
 function kCar(name, tint, len) {
+  if (realCar && VFX >= 1 && name === 'taxi') {
+    const o = realCar.clone(true), box = new THREE.Box3().setFromObject(o), s = box.getSize(new THREE.Vector3()), c0 = box.getCenter(new THREE.Vector3()), k = len / s.z;
+    o.position.set(-c0.x * k, -box.min.y * k, -c0.z * k); o.scale.setScalar(k);
+    const g = new THREE.Group(); g.add(o); return { g, w: s.x * k, h: s.y * k, d: len };
+  }
   const c = K.cars[name], o = c.scene.clone(true), sc = len / c.d;
   const mat = VFX >= 1
     ? new THREE.MeshPhysicalMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), roughness: 0.3, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.06, clearcoatNormalMap: flakeMap(), clearcoatNormalScale: new THREE.Vector2(0.4, 0.4), envMapIntensity: 1.25 })
     : new THREE.MeshToonMaterial({ map: K.tC, color: new THREE.Color(tint || '#ffffff'), gradientMap: gradient });
   if (VFX >= 2) REFL.push(mat);
-  mat.userData.own = true; o.traverse((m) => { if (m.isMesh) m.material = mat; }); o.scale.setScalar(sc); o.rotation.y = PI;
+  mat.userData.own = true; if (VFX >= 1) rim(mat); o.traverse((m) => { if (m.isMesh) m.material = mat; }); o.scale.setScalar(sc); o.rotation.y = PI;
   const g = new THREE.Group(); g.add(o); return { g, w: c.w * sc, h: c.h * sc, d: len };
 }
 const KW = 0.54; // world scale of Kenney bones
@@ -940,8 +952,8 @@ export async function startGame(root, opts = {}) {
 
   // ---------- quality ----------
   const QS = {
-    high: { pr: 1.5, shadow: VFX >= 1 ? 2048 : 1024, outline: true, detail: 1, grade: true },
-    med: { pr: 1.0, shadow: VFX >= 1 ? 1024 : 0, outline: true, detail: 0.6, grade: true },
+    high: { pr: 1.5, shadow: VFX >= 1 ? 2048 : 1024, outline: false, detail: 1, grade: true },
+    med: { pr: 1.0, shadow: VFX >= 1 ? 1024 : 0, outline: false, detail: 0.6, grade: true },
     low: { pr: 0.85, shadow: 0, outline: false, detail: 0.2, grade: false },
   };
   const mobileUA = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
@@ -964,7 +976,7 @@ export async function startGame(root, opts = {}) {
     renderer.shadowMap.enabled = SHADOW_ON; dir.castShadow = SHADOW_ON;
     if (SHADOW_ON) { dir.shadow.mapSize.set(QC.shadow, QC.shadow); if (dir.shadow.map) { dir.shadow.map.dispose(); dir.shadow.map = null; } }
     matCache.forEach((m) => { m.needsUpdate = true; });
-    canvas.style.filter = QC.grade ? 'saturate(1.14) contrast(1.06)' : ''; vig.style.display = QC.grade ? 'block' : 'none';
+    canvas.style.filter = QC.grade ? 'contrast(1.03)' : ''; vig.style.display = QC.grade ? 'block' : 'none';
     if (blob) blob.visible = !SHADOW_ON;
     if (rebuild) { segs.forEach((sg) => buildSegment(sg)); setCharacter(S.charId); resize(); }
   }
@@ -1031,7 +1043,7 @@ export async function startGame(root, opts = {}) {
   // ---------- image-based lighting: generated equirect environment -> PMREM (no download, follows the world palette) ----------
   const pmrem = VFX >= 1 ? noRandom(() => new THREE.PMREMGenerator(renderer)) : null;
   if (pmrem) noRandom(() => pmrem.compileEquirectangularShader());
-  let envRT = null;
+  let envRT = null, hdrEnv = null;
   function buildEnvRT(W) {
     if (!pmrem) return;
     noRandom(() => {
@@ -1059,7 +1071,7 @@ export async function startGame(root, opts = {}) {
     const rt = pmrem.fromEquirectangular(tex);
     tex.dispose();
     if (envRT) envRT.dispose();
-    envRT = rt; scene.environment = rt.texture;
+    envRT = rt; if (!hdrEnv) scene.environment = rt.texture;
     });
   }
   // ---------- dynamic reflections: two cube cameras ping-pong so a material never samples the target being rendered ----------
@@ -1082,6 +1094,11 @@ export async function startGame(root, opts = {}) {
     cubeUseA = !cubeUseA;
   }
   snapEnv(0);
+  if (VFX >= 1) loadHDR('./sky.hdr').then((t) => {
+    const g = new THREE.PMREMGenerator(renderer);
+    hdrEnv = g.fromEquirectangular(t).texture; scene.environment = hdrEnv; scene.environmentIntensity = 0.7;
+    t.dispose(); g.dispose();
+  }).catch((e) => console.warn(e));
 
   // ---------- facade textures & materials ----------
   const facadeBase = {};
@@ -1388,6 +1405,7 @@ export async function startGame(root, opts = {}) {
     const seg = { g, d: -SEG + i * SEG }; buildSegment(seg); segs.push(seg); nextSegD = seg.d + SEG;
   }
 
+  const fx = createFX(scene, root);
   // ---------- particles & speed lines ----------
   const parts = [];
   const pGeo = new THREE.SphereGeometry(0.12, 6, 5);
@@ -1573,7 +1591,7 @@ export async function startGame(root, opts = {}) {
   function setCharacter(id) {
     S.charId = id; store.set('char', id);
     if (rig) { playerHolder.remove(rig.root); killRig(rig); }
-    rig = buildCharacter(charDef()); playerHolder.add(rig.root);
+    rig = buildCharacter(charDef()); playerHolder.add(rig.root); fx.bind(rig, playerHolder);
     if (VFX >= 1 && SHADOW_ON) rig.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   }
 
@@ -1833,7 +1851,7 @@ export async function startGame(root, opts = {}) {
   let rvT = 0, rvTimer = 0;
   function bankNow() { const dlt = S.runCoins - S.banked; if (dlt > 0) { S.bank += dlt; S.banked = S.runCoins; store.set('bank', S.bank); } }
   function gameOver() {
-    S.mode = 'over'; S.hitT = 1; audio.play('hit'); S.shake = 1; buzz(220);
+    S.mode = 'over'; S.hitT = 1; S.stop = 0.14; S.ramp = 0.9; fx.sparks(S.x, 1, -0.4, 40); audio.play('hit'); S.shake = 1; buzz(220);
     bankNow(); hidePows(); S.combo = 0;
     say('hit', true);
     setTimeout(() => {
@@ -2006,12 +2024,12 @@ export async function startGame(root, opts = {}) {
       }
       o.g.position.set(o.x, 0, z);
       if (z > 18 || (o.cross && Math.abs(o.x) > 7.2)) { drop(o.g); obstacles.splice(i, 1); continue; }
-      if (S.mode === 'playing' && !o.passed && z > 2.2) { o.passed = true; const near = Math.abs(S.x - o.x) < 1.9 && o.meta.kind === 'block' && S.y <= 0.01; if (near && Math.abs(S.x - o.x) > 1.1) { say('near'); S.bonus += 50; bumpCombo(2); popText('قريبة! +٥٠'); mp('near', 1); } }
+      if (S.mode === 'playing' && !o.passed && z > 2.2) { o.passed = true; const near = Math.abs(S.x - o.x) < 1.9 && o.meta.kind === 'block' && S.y <= 0.01; if (near && Math.abs(S.x - o.x) > 1.1) { S.ramp = 0.35; say('near'); S.bonus += 50; bumpCombo(2); popText('قريبة! +٥٠'); mp('near', 1); } }
       if (S.mode === 'playing' && S.jet <= 0 && z > -4 && z < 4 && collide(o)) {
         if (S.inv > 0 || S.boots > 0) {
-          if (S.boots > 0) { emit(o.x, 1, z, '#ffd23f', 18, 5, 6, 0.6, 0.9, 12, S.speed * 0.3); audio.play('smash'); S.shake = Math.max(S.shake, 0.35); say('smash'); drop(o.g); obstacles.splice(i, 1); }
+          if (S.boots > 0) { S.stop = 0.05; fx.sparks(o.x, 1, -0.4); emit(o.x, 1, z, '#ffd23f', 18, 5, 6, 0.6, 0.9, 12, S.speed * 0.3); audio.play('smash'); S.shake = Math.max(S.shake, 0.35); say('smash'); drop(o.g); obstacles.splice(i, 1); }
         } else if (S.shield > 0) {
-          S.shield--; S.inv = 1.2; S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); drop(o.g); obstacles.splice(i, 1); S.chase = Math.min(1, (S.chase || 0) + 0.4);
+          S.shield--; S.inv = 1.2; S.stop = 0.09; S.ramp = 0.45; fx.sparks(o.x, 1, -0.4); S.shake = 0.8; audio.play('smash'); emit(o.x, 1, z, '#ff5a3d', 22, 5, 7, 0.6, 1, 12); say('shield', true); drop(o.g); obstacles.splice(i, 1); S.chase = Math.min(1, (S.chase || 0) + 0.4);
         } else { gameOver(); }
       }
     }
@@ -2116,6 +2134,7 @@ export async function startGame(root, opts = {}) {
     const k = 1 - Math.exp(-dt * (menuMode ? 4 : 5));
     if (!S.camInit) { S.camPos.copy(want); S.lookNow.copy(look); S.camInit = true; } S.camPos.lerp(want, k); S.lookNow.lerp(look, k);
     camera.position.copy(S.camPos);
+    fx.turn(camera.position, S.mode);
     if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 2.2); camera.position.x += rnd(-1, 1) * S.shake * 0.35; camera.position.y += rnd(-1, 1) * S.shake * 0.3; }
     camera.lookAt(S.lookNow);
     sky.position.copy(camera.position); sunDisc.position.x = camera.position.x; stars.position.copy(camera.position); clouds.position.copy(camera.position); sunGlow.position.set(sunDisc.position.x, sunDisc.position.y, sunDisc.position.z + 1);
@@ -2579,8 +2598,12 @@ export async function startGame(root, opts = {}) {
   setCharacter(S.charId); resetRun(); toMenu();
   let last = performance.now();
   function step(dt) {
-    if (S.mode === 'menu') { S.speed = 9; S.dist += 9 * dt; update(dt); S.speed = 9; }
-    else if (S.mode === 'playing' || S.mode === 'over') update(dt);
+    if (S.stop > 0 && S.mode !== 'paused') { S.stop -= dt; updateCamera(dt || 0.016); return; }
+    let d = dt;
+    if (S.ramp > 0 && S.mode !== 'paused') { S.ramp = Math.max(0, S.ramp - dt); d = dt * (1 - 0.7 * Math.min(1, S.ramp / 0.5)); }
+    if (S.mode === 'menu') { S.speed = 9; S.dist += 9 * d; update(d); S.speed = 9; }
+    else if (S.mode === 'playing' || S.mode === 'over') update(d);
+    if (S.mode !== 'paused') fx.update(d, playerHolder, rig, S);
     updateCamera(dt || 0.016);
   }
   let slowAcc = 1 / 40, slowT = 0;
